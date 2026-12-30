@@ -125,28 +125,41 @@ const Savings = (() => {
     }
     return out;
   }
+  const rupees = n => money(Math.round(n));
+  const shortly = n => '₹' + (n >= 1e7 ? (n / 1e7).toFixed(2) + 'Cr' : n >= 1e5 ? (n / 1e5).toFixed(2) + 'L' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : Math.round(n));
+  // Today's total as a ring, one slice for each kind of saving
+  function split_(l) {
+    const parts = Object.entries(TYPES).map(([k, name]) => [k, name, sum(l.filter(h => h.type === k), worth)]).filter(p => p[2] > 0);
+    const total = sum(parts, p => p[2]), gap = parts.length > 1 ? .8 : 0;
+    let from = 0;
+    const slices = parts.map(([k, , v]) => { const size = v / total * 100, s = `<circle class="${k}" r="46" cx="60" cy="60" pathLength="100" stroke-dasharray="${Math.max(.6, size - gap).toFixed(2)} 100" stroke-dashoffset="${(-from).toFixed(2)}"/>`; from += size; return s; }).join('');
+    const pct = v => { const p = v / total * 100; return p < 1 ? '<1%' : Math.round(p) + '%'; };
+    $('ssplit').innerHTML = `<svg viewBox="0 0 120 120" aria-hidden="true"><g transform="rotate(-90 60 60)">${slices}</g></svg><ul>`
+      + parts.map(([k, name, v]) => `<li><i class="${k}"></i><span>${name}<small>${esc(rupees(v))}</small></span><b>${pct(v)}</b></li>`).join('') + '</ul>';
+  }
+  // One small chart for each kind, each on its own scale so its ups and downs can be seen
+  function chart(ps, k, title) {
+    const have = ps.filter(p => p[k]), values = have.map(p => p[k]), low = Math.min(...values), high = Math.max(...values);
+    const x = n => ps.length === 1 ? 180 : 22 + n * 304 / (ps.length - 1), y = v => +(high === low ? 52 : 86 - (v - low) / (high - low) * 68).toFixed(1);
+    const at = have.find(p => p.key === chosen) || have[have.length - 1], latest = at === have[have.length - 1];
+    const name = (p, o) => p.date.toLocaleDateString('en-GB', o), short = p => name(p, { month: 'short' });
+    const since = latest ? have[0] : have[have.indexOf(at) - 1], change = since && since !== at ? Math.round(at[k] - since[k]) : 0;
+    const dots = have.map(p => [x(ps.indexOf(p)), y(p[k]), p]);
+    const path = dots.map(([a, b], n) => (n ? 'L' : 'M') + a + ' ' + b).join('');
+    const svg = `<defs><linearGradient id="g-${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="${k}" stop-opacity=".35"/><stop offset="1" class="${k}" stop-opacity="0"/></linearGradient></defs>`
+      + (dots.length > 1 ? `<path fill="url(#g-${k})" d="${path}L${dots[dots.length - 1][0]} 100L${dots[0][0]} 100Z"/><path class="ln ${k}" d="${path}"/>` : '')
+      + dots.map(([a, b, p]) => `<circle class="pt ${k}${k === 'stock' && p.worked ? ' worked' : ''}" cx="${a}" cy="${b}" r="${p === at ? 6 : 3.5}"/>`).join('')
+      + ps.map((p, n) => `<text x="${x(n)}" y="118" text-anchor="middle"${p === at ? ' class="on"' : ''}>${short(p)}</text><rect data-month="${p.key}" x="${x(n) - 25}" y="0" width="50" height="124"/>`).join('');
+    const label = `${title}. ` + have.map(p => `${name(p, { month: 'long' })} ${rupees(p[k])}`).join(', ');
+    return `<div class="trend"><div class="th"><span><i class="${k}"></i>${title}</span><b>${esc(rupees(at[k]))}</b></div>`
+      + `<p><small>${have.length > 1 ? `Low ${esc(shortly(low))}, high ${esc(shortly(high))}` : 'The line starts next month'}</small><span>${latest ? '' : name(at, { month: 'short' }) + ': '}${change ? `<span class="${change > 0 ? 'up' : 'down'}">${change > 0 ? '▲' : '▼'} ${esc(rupees(Math.abs(change)))}</span> ${latest ? 'since' : 'from'} ${short(since)}` : ''}</span></p>`
+      + `<svg viewBox="0 0 348 124" role="img" aria-label="${esc(label)}">${svg}</svg></div>`;
+  }
   function lines(l) {
-    const ps = points(l), used = SERIES.filter(([k]) => ps.some(p => p[k])); $('sline').hidden = !used.length; if (!used.length) return;
-    const min = 0, max = Math.max(...ps.flatMap(p => used.map(([k]) => p[k]))) * 1.1;
-    const x = n => ps.length === 1 ? 193 : 62 + n * 262 / (ps.length - 1), y = v => (200 - (v - min) / (max - min) * 188).toFixed(1);
-    const label = n => '₹' + (n >= 1e7 ? +(n / 1e7).toFixed(2) + 'Cr' : n >= 1e5 ? +(n / 1e5).toFixed(1) + 'L' : n >= 1e3 ? +(n / 1e3).toFixed(1) + 'k' : Math.round(n));
-    const name = (p, o) => p.date.toLocaleDateString('en-GB', o);
-    let at = ps.findIndex(p => p.key === chosen); if (at < 0) at = ps.length - 1;
-    let svg = [min, (min + max) / 2, max].map(v => `<line class="grid" x1="48" x2="338" y1="${y(v)}" y2="${y(v)}"/><text x="44" y="${+y(v) + 4}" text-anchor="end">${label(v)}</text>`).join('');
-    svg += `<line class="cross" x1="${x(at)}" x2="${x(at)}" y1="8" y2="202"/>`;
-    for (const [k] of used) {
-      ps.forEach((p, n) => { const q = ps[n - 1]; if (q?.[k] && p[k]) svg += `<line class="ln ${k}${q.worked && k === 'stock' ? ' dash' : ''}" x1="${x(n - 1)}" y1="${y(q[k])}" x2="${x(n)}" y2="${y(p[k])}"/>`; });
-      ps.forEach((p, n) => { if (p[k]) svg += `<circle class="pt ${k}${p.worked && k === 'stock' ? ' worked' : ''}" cx="${x(n)}" cy="${y(p[k])}" r="4.5"/>`; });
-    }
-    svg += ps.map((p, n) => `<text x="${x(n)}" y="220" text-anchor="middle"${n === at ? ' class="on"' : ''}>${name(p, { month: 'short' })}</text><rect data-month="${p.key}" x="${x(n) - 24}" y="0" width="48" height="226"/>`).join('');
-    const p = ps[at], q = ps[at - 1];
-    $('schart').innerHTML = `<svg viewBox="0 0 348 226" role="img" aria-label="${esc(ps.map(m => name(m, { month: 'long' }) + ': ' + used.filter(([k]) => m[k]).map(([k, t]) => t + ' ' + money(m[k])).join(', ')).join('. '))}">${svg}</svg>`;
-    $('skey').innerHTML = used.map(([k, t]) => `<span><i class="${k}"></i>${t}</span>`).join('');
-    $('sval').innerHTML = `<b>${name(p, { month: 'long', year: 'numeric' })}</b>` + used.filter(([k]) => p[k]).map(([k, t]) => {
-      const change = q?.[k] ? round(p[k] - q[k]) : 0;
-      return `<br>${t} ${esc(money(p[k]))}${change ? ` <span class="${change > 0 ? 'up' : 'down'}">${change > 0 ? 'up' : 'down'} ${esc(money(Math.abs(change)))}</span>` : ''}`;
-    }).join('') + (ps.some(m => m.worked) ? '<br><small>Hollow points show what the shares you hold now were worth then.</small>' : '')
-      + (used.some(([k]) => k === 'fund') ? '' : '<br><small>Add a mutual fund to see its line.</small>');
+    const ps = points(l), used = SERIES.filter(([k]) => ps.some(p => p[k])); $('sline').hidden = !l.length; if (!l.length) return;
+    split_(l);
+    $('schart').innerHTML = used.map(([k, title]) => chart(ps, k, title)).join('');
+    $('sval').textContent = used.some(([k]) => k === 'stock') && ps.some(p => p.worked) ? "Hollow points: today's shares at that month's prices." : '';
   }
   function render() {
     const l = items(), inv = sum(l, h => h.invested), now = sum(l, worth);

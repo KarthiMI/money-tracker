@@ -67,15 +67,18 @@ sup{font-size:.56em;vertical-align:baseline;position:relative;top:-.5em;font-wei
 .sec button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 body[data-sec=savings] :is(main,#refresh,#add),body:not([data-sec=savings]) #sav{display:none}body:not([data-view=app]) :is(.sec,#sav){display:none!important}
 #sav>div{background:var(--card);border-radius:12px;overflow:hidden;margin-bottom:26px;max-width:620px;margin-inline:auto}#sadd{width:calc(100% - 32px);margin:0 16px 16px}
-.fd{background:light-dark(#2a78d6,#3987e5)}
-.key{display:flex;gap:16px;justify-content:center;font-size:13px;color:var(--dim)}.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
-#sline{margin-top:16px}#sline h3{padding-bottom:4px}#schart{padding:0 8px}#schart svg{display:block;width:100%;height:auto}
-#schart text{font-size:12px;fill:var(--dim)}#schart text.on{fill:var(--ink);font-weight:700}#schart .grid{stroke:var(--line)}#schart .cross{stroke:var(--dim);stroke-dasharray:2 3}
-#schart rect{fill:transparent;cursor:pointer}#schart .ln{stroke-width:2;stroke-linecap:round}#schart .dash{stroke-dasharray:5 5}#schart .pt{stroke-width:2;stroke:var(--card)}
-.stock{background:light-dark(#eb6834,#d95926)}.fund{background:light-dark(#4a3aa7,#9085e9)}
-#schart .stock{stroke:light-dark(#eb6834,#d95926)}#schart .fd{stroke:light-dark(#2a78d6,#3987e5)}#schart circle.fd{fill:light-dark(#2a78d6,#3987e5)}#schart .fund{stroke:light-dark(#4a3aa7,#9085e9)}
-#schart circle.stock{fill:light-dark(#eb6834,#d95926)}#schart circle.fund{fill:light-dark(#4a3aa7,#9085e9)}#schart circle.worked{fill:var(--card)}#schart circle:not(.worked){stroke:var(--card)}
-#sval{margin:8px 16px 14px;font-size:14px;text-align:center}
+.fd{--s:light-dark(#2a78d6,#3987e5)}.stock{--s:light-dark(#eb6834,#d95926)}.fund{--s:light-dark(#4a3aa7,#9085e9)}.gold{--s:light-dark(#b97f00,#c98500)}.other{--s:light-dark(#1b8a5a,#2fae78)}
+#sline{border-top:1px solid var(--line)}
+#ssplit{display:flex;align-items:center;gap:16px;padding:16px}#ssplit svg{width:120px;height:120px;flex:none}#ssplit circle{fill:none;stroke:var(--s);stroke-width:20}
+#ssplit ul{list-style:none;margin:0;padding:0;flex:1;display:grid;gap:10px}#ssplit li{display:flex;gap:8px;align-items:baseline;line-height:1.25}#ssplit li span{flex:1}#ssplit small{display:block;color:var(--dim)}
+#sline i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--s);flex:none}
+.trend{margin:0 12px 12px;border:1px solid var(--line);border-radius:12px;padding:12px 8px 4px}
+.th{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:0 4px}.th span{font-weight:600;display:flex;align-items:center;gap:8px}.th b{font-size:20px}
+.trend p{margin:2px 0 0;padding:0 4px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:0 8px;font-size:14px;color:var(--dim)}.trend p>span{margin-left:auto}.trend p small{font-size:12px}
+.trend svg{display:block;width:100%;height:auto}.trend text{font-size:12px;fill:var(--dim)}.trend text.on{fill:var(--ink);font-weight:700}
+.trend rect{fill:transparent;cursor:pointer}.trend .ln{fill:none;stroke:var(--s);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.trend stop{stop-color:var(--s)}.trend .pt{fill:var(--s);stroke:var(--card);stroke-width:2}.trend .pt.worked{fill:var(--card);stroke:var(--s)}
+#sval{margin:0 16px 12px;font-size:13px;color:var(--dim);text-align:center}
 h3{display:flex;justify-content:space-between;gap:12px;font-size:16px;margin:0;padding:14px 16px 8px;border-top:1px solid var(--line)}
 .hold{display:grid;grid-template-columns:1fr auto;gap:12px;width:100%;text-align:left;padding:9px 16px;border-top:1px solid var(--line)}.hold b{display:block;overflow-wrap:anywhere}.hold small{color:var(--dim);font-size:14px}.hold>span:last-child{text-align:right}
 .up{color:var(--outink);font-weight:600}.down{color:light-dark(#a4361f,#ff9d85);font-weight:600}
@@ -118,10 +121,9 @@ body[data-view=login] .login{display:block}body:not([data-view=app]) :is(header,
 </main>
 <section id="sav" class="w" aria-label="Savings"><div>
 <div class="top"><h2>Total savings</h2><div class="big" id="stotal"></div><p id="ssub"></p></div>
-<div id="sline" hidden><h3><span>Month by month</span></h3>
+<div id="sline" hidden><div id="ssplit"></div>
 <div id="schart"></div>
-<div class="key" id="skey"></div>
-<p id="sval" role="status"></p></div>
+<p id="sval"></p></div>
 <button class="btn main" id="sadd">Add saving</button>
 <p id="ssync" role="status"></p><button class="link" id="son" hidden></button>
 <div id="slist"></div>
@@ -153,6 +155,6 @@ body[data-view=login] .login{display:block}body:not([data-view=app]) :is(header,
 <script src="config.js?v=3aeeab81"></script>
 <script src="gmail.js?v=52562714"></script>
 <script src="parse.js?v=dba3e4c5"></script>
-<script src="savings.js?v=c802199b"></script>
+<script src="savings.js?v=3afcb758"></script>
 <script src="app.js?v=23552f9b"></script>
 </body></html>
