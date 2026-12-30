@@ -25,6 +25,19 @@ const Savings = (() => {
     const days = Math.max(0, Math.round((end - at(h.start)) / 864e5));
     return Math.round(h.invested * (1 + h.rate / 400) ** (4 * days / 365) * 100) / 100;
   }
+  // FDs that pay interest out (a monthly amount, or a maturity amount no bigger than the deposit)
+  function payMonthly(h) {
+    if (h.type !== 'fd') return 0;
+    if (h.monthly) return h.monthly;
+    return h.rate && h.mat && h.mat <= h.invested ? Math.round(h.invested * h.rate / 1200) : 0;
+  }
+  function paidSoFar(h) {
+    if (!h.start) return 0;
+    const a = new Date(h.start + 'T12:00'); let b = new Date();
+    if (h.maturity && new Date(h.maturity + 'T12:00') < b) b = new Date(h.maturity + 'T12:00');
+    const months = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth() - (b.getDate() < a.getDate() ? 1 : 0);
+    return Math.max(0, months) * payMonthly(h);
+  }
   const worth = h => estimate(h) || h.value || h.invested;
   const sum = (l, f) => l.reduce((n, h) => n + f(h), 0);
   const day = s => new Date(s + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -33,7 +46,7 @@ const Savings = (() => {
     const d = [];
     if (h.type === 'fd') {
       if (h.rate) d.push(h.rate + '% a year');
-      if (h.monthly) d.push(`pays ${money(h.monthly)} a month`);
+      if (payMonthly(h)) d.push(`pays ${h.monthly ? '' : 'about '}${money(payMonthly(h))} a month` + (paidSoFar(h) ? `, ${money(paidSoFar(h))} paid out so far` : ''));
       if (h.start) d.push('started ' + day(h.start));
       if (h.maturity) { const n = Math.ceil((new Date(h.maturity + 'T23:59') - Date.now()) / 864e5); d.push((n > 0 ? `matures ${day(h.maturity)}` : `matured ${day(h.maturity)}`) + (h.mat ? ` at ${money(h.mat)}` : '')); }
     }
@@ -44,11 +57,11 @@ const Savings = (() => {
   function render() {
     const l = items(), inv = sum(l, h => h.invested), now = sum(l, worth);
     $('stotal').textContent = money(now);
-    const monthly = sum(l, h => h.monthly || 0);
+    const monthly = sum(l, payMonthly);
     $('ssub').innerHTML = l.length ? `Put in ${esc(money(inv))} ${gain(now, inv)}${monthly ? `<br>Monthly interest ${esc(money(monthly))}` : ''}` : 'Nothing added yet';
     $('slist').innerHTML = Object.entries(TYPES).map(([k, name]) => {
       const g = l.filter(h => h.type === k); if (!g.length) return '';
-      return `<h3><span>${name}</span><span>${esc(money(sum(g, worth)))}</span></h3>` + g.map(h => `<button class="hold" data-id="${esc(h.id)}"><span><b>${esc(h.name)}</b><small>${esc(detail(h))}</small></span><span><b>${esc(money(worth(h)))}</b><small>${gain(worth(h), h.invested)}</small></span></button>`).join('');
+      return `<h3><span>${name}</span><span>${esc(money(sum(g, worth)))}</span></h3>` + g.map(h => `<button class="hold" data-id="${esc(h.id)}"><span><b>${esc(h.name)}</b><small>${esc(detail(h))}</small></span><span><b>${esc(money(worth(h)))}</b><small>${payMonthly(h) ? `<span class="up">+${esc(money(payMonthly(h)))} a month</span>` : gain(worth(h), h.invested)}</small></span></button>`).join('');
     }).join('') || '<p class="empty">Add your first FD, stock or other saving.</p>';
   }
   function toast(msg, undo) {
