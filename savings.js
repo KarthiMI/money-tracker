@@ -15,9 +15,12 @@ const Savings = (() => {
   const money = n => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(n);
   // Stored entries that cannot be read are left untouched, so saving never wipes them
   function load() { const t = localStorage.getItem(KEY); const l = t ? JSON.parse(t) : []; if (!Array.isArray(l)) throw Error('unreadable'); return l; }
+  // LIC is a yearly payment to keep up, so it has its own tab and is not part of the savings total
+  const SAMPLE_LIC = [{ id: 'l1', type: 'lic', name: 'Sample LIC policy', invested: 60000, premium: 20000, years: 20, paid: 3, start: '2024-03-15', maturity: '2044-03-15', mat: 700000, cover: 500000 }];
+  const policies = () => { if (demo) return SAMPLE_LIC; try { return load().filter(h => !h.deleted && h.type === 'lic'); } catch { return []; } };
   // An FD is never worth a tiny part of its deposit, so such a "value now" is the monthly interest payout
   const payout = h => h.type === 'fd' && !h.monthly && h.value > 0 && h.value < h.invested / 10 ? { ...h, monthly: h.value, value: 0 } : h;
-  const items = () => { if (demo) return SAMPLE; try { return load().filter(h => !h.deleted && !h.month).map(payout); } catch { return []; } };
+  const items = () => { if (demo) return SAMPLE; try { return load().filter(h => !h.deleted && !h.month && h.type !== 'lic').map(payout); } catch { return []; } };
   // FDs that pay interest out (a monthly amount, or a maturity amount no bigger than the deposit)
   function payMonthly(h) {
     if (h.type !== 'fd') return 0;
@@ -171,9 +174,36 @@ const Savings = (() => {
       return `<h3><span>${name}</span><span>${esc(money(sum(g, worth)))}</span></h3>` + g.map(h => `<button class="hold" data-id="${esc(h.id)}"><span><b>${esc(h.name)}</b><small>${esc(detail(h))}</small></span><span><b>${esc(money(worth(h)))}</b><small>${gain(worth(h), h.invested)}</small></span></button>`).join('');
     }).join('') || '<p class="empty">Add your first FD, stock or other saving.</p>';
   }
+  // The premium after the ones marked paid falls due that many years after the first one
+  const due = h => { const [y, m, d] = h.start.split('-').map(Number); return new Date(y + (h.paid || 0), m - 1, d, 12); };
+  const longDay = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  // Opens Google Calendar with a yearly reminder filled in; nothing is added until you save it there
+  function reminder(h) {
+    const stamp = d => d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+    const at = due(h), next = new Date(at); next.setDate(next.getDate() + 1);
+    return 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: 'Pay LIC premium ' + money(h.premium), dates: stamp(at) + '/' + stamp(next), recur: 'RRULE:FREQ=YEARLY;COUNT=' + (h.years - (h.paid || 0)) });
+  }
+  function policy(h) {
+    const left = Math.max(0, h.years - (h.paid || 0)), at = left && h.start && due(h);
+    const now = new Date(); now.setHours(12, 0, 0, 0);
+    const days = at ? Math.round((at - now) / 864e5) : 0;
+    const when = days > 1 ? `in ${days} days` : days === 1 ? 'tomorrow' : days === 0 ? 'today' : `${-days} days overdue`;
+    const top = !left ? `<div class="card due"><h2>${esc(h.name)}</h2><p>All ${h.years} premiums are paid.</p></div>`
+      : `<div class="card due${days < 0 ? ' late' : ''}"><p>${esc(h.name)}: next premium</p><div class="big">${esc(money(h.premium))}</div>`
+        + (at ? `<p>due ${longDay(at)}, ${when}</p>` : '<p>Add the first premium date to see when it is due.</p>')
+        + (at && days <= 45 ? `<button class="btn main" data-paid="${esc(h.id)}">I paid this premium</button>` : '')
+        + (at && days >= 0 ? `<a href="${esc(reminder(h))}" target="_blank" rel="noopener">Add a yearly reminder to your calendar</a>` : '') + '</div>';
+    const boxes = Array.from({ length: Math.min(h.years, 100) }, (_, i) => `<i${i < h.paid ? ' class="done"' : i === (h.paid || 0) ? ' class="next"' : ''}></i>`).join('');
+    const pair = (a, x, b, y) => `<p class="pair"><span>${a}<b>${x}</b></span><span>${b}<b>${y}</b></span></p>`;
+    return top + `<div class="card"><p>${h.paid || 0} of ${h.years} years paid</p><div class="years" aria-hidden="true">${boxes}</div>`
+      + pair('Paid so far', esc(money(h.invested)), 'Still to pay', esc(money(left * h.premium))) + '</div>'
+      + (h.mat || h.cover ? `<div class="card">${pair(h.mat ? 'Expected at maturity' + (h.maturity ? ', ' + new Date(h.maturity + 'T12:00').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '') : '', h.mat ? esc(money(h.mat)) : '', h.cover ? 'Life cover' : '', h.cover ? esc(money(h.cover)) : '')}</div>` : '')
+      + `<button class="link edit" data-edit="${esc(h.id)}">Edit policy</button>`;
+  }
+  function renderLic() { $('liclist').innerHTML = policies().map(policy).join('') || '<div class="card"><p>Add your policy to see when the next premium is due.</p></div>'; }
   function toast(msg, undo) {
     clearTimeout(timer); const el = $('toast'); el.textContent = msg; el.hidden = false;
-    if (undo) { const b = document.createElement('button'); b.textContent = 'Undo'; b.onclick = () => { try { undo(); render(); toast('Undone'); } catch { toast("Couldn't undo"); } }; el.append(b); }
+    if (undo) { const b = document.createElement('button'); b.textContent = 'Undo'; b.onclick = () => { try { undo(); render(); renderLic(); toast('Undone'); } catch { toast("Couldn't undo"); } }; el.append(b); }
     timer = setTimeout(() => el.hidden = true, 7000);
   }
   // Changes one entry in the latest stored list; returns a function that puts it back.
@@ -220,19 +250,23 @@ const Savings = (() => {
         if (e.code === 'api') note('Not synced. Turn on the Google Drive API in your Google project, then try again.', 'Try again');
         else if (e.code === 'scope' || e.code === 'signin') note('Not synced. Sign in again to sync.', 'Sync with my Google account');
         else note('Not synced. Your entries are safe on this device.', 'Try again');
-      } finally { running = null; if (document.body.dataset.sec === 'savings') render(); }
+      } finally { running = null; if (document.body.dataset.sec !== 'money') { render(); renderLic(); } }
     })();
   }
   function fields() {
     const t = $('sk').value;
-    $('sfd').hidden = $('sfd2').hidden = $('sfd3').hidden = $('sfdn').hidden = t !== 'fd'; $('sqw').hidden = t === 'fd' || t === 'other';
+    $('sfd').hidden = $('sfd2').hidden = $('sfd3').hidden = $('sfdn').hidden = t !== 'fd'; $('sqw').hidden = t === 'fd' || t === 'other' || t === 'lic';
+    const lic = t === 'lic';
+    $('skw').hidden = $('srw').hidden = $('svw').hidden = lic; $('slic').hidden = $('slic2').hidden = !lic; if (lic) $('sfd').hidden = $('sfd2').hidden = false;
+    $('snl').textContent = lic ? 'Policy name' : 'Name (bank or company)'; $('sil').textContent = lic ? 'Paid so far' : 'Amount put in';
+    $('sbl').textContent = lic ? 'First premium date' : 'Start date'; $('sal').textContent = lic ? 'Expected at maturity' : 'Maturity amount';
     $('sxw').hidden = t !== 'stock';
     $('sql').textContent = t === 'gold' ? 'Grams (optional)' : 'Units or shares (optional)';
   }
-  function open(h) {
+  function open(h, kind) {
     if (demo) return toast('Sign in to add your own savings');
-    editing = h; $('sdt').textContent = h ? 'Edit saving' : 'Add saving';
-    $('sk').value = h?.type || 'fd'; $('sn').value = h?.name || ''; $('si').value = h?.invested || ''; $('sv').value = h?.value || '';
+    editing = h; const type = h?.type || kind || 'fd'; $('sdt').textContent = (h ? 'Edit ' : 'Add ') + (type === 'lic' ? 'policy' : 'saving');
+    $('sk').value = type; $('slp').value = h?.premium || ''; $('sly').value = h?.years || ''; $('sld').value = h?.paid || ''; $('slc').value = h?.cover || ''; $('sn').value = h?.name || ''; $('si').value = h?.invested || ''; $('sv').value = h?.value || '';
     $('sr').value = h?.rate || ''; $('sm').value = h?.maturity || ''; $('sb').value = h?.start || ''; $('sa').value = h?.mat || ''; $('so').value = h?.monthly || ''; $('sq').value = h?.qty || ''; $('sx').value = h?.sym || '';
     $('sdel').hidden = !h; $('se').hidden = true; fields(); $('sdlg').showModal();
   }
@@ -243,6 +277,7 @@ const Savings = (() => {
     try { localStorage.setItem(SECTION, name); } catch {}
     document.querySelectorAll('.sec button').forEach(b => b.setAttribute('aria-pressed', b.dataset.sec === name));
     if (name === 'savings') { render(); sync(); getPrices(); }
+    if (name === 'lic') { renderLic(); sync(); }
   }
 
   $('son').onclick = async () => {
@@ -255,7 +290,7 @@ const Savings = (() => {
     if (!Gmail.canDrive()) return note('Not synced. Sign in again and tick the Google Drive box.', 'Sync with my Google account');
     sync(); $('refresh').click();
   };
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && document.body.dataset.sec === 'savings') { sync(); getPrices(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && document.body.dataset.sec !== 'money') { sync(); if (document.body.dataset.sec === 'savings') getPrices(); else renderLic(); } });
   // ---- Adding from a private link ----
   // Entries travel after the # of a link, which is never sent to a server. Nothing is saved until you confirm.
   const PENDING = 'mt-add';
@@ -267,8 +302,8 @@ const Savings = (() => {
   }
   function clean(h) {
     const n = v => Number.isFinite(v) && v > 0 ? v : 0, d = v => /^\d{4}-\d\d-\d\d$/.test(v) ? v : '';
-    if (!h || !Object.hasOwn(TYPES, h.type) || !/^[\w-]{1,40}$/.test(h.id) || !String(h.name || '').trim() || !n(h.invested)) return null;
-    return { id: h.id, type: h.type, name: String(h.name).trim().slice(0, 48), invested: h.invested, value: n(h.value), rate: n(h.rate), qty: n(h.qty), maturity: d(h.maturity), start: d(h.start), mat: n(h.mat), monthly: n(h.monthly), sym: SYM.test(h.sym) ? h.sym : '' };
+    if (!h || !(Object.hasOwn(TYPES, h.type) || h.type === 'lic' && h.premium > 0 && h.years > 0 && h.years <= 100) || !/^[\w-]{1,40}$/.test(h.id) || !String(h.name || '').trim() || !n(h.invested)) return null;
+    return { id: h.id, type: h.type, name: String(h.name).trim().slice(0, 48), invested: h.invested, value: n(h.value), rate: n(h.rate), qty: n(h.qty), maturity: d(h.maturity), start: d(h.start), mat: n(h.mat), monthly: n(h.monthly), premium: n(h.premium), years: n(h.years), paid: n(h.paid), cover: n(h.cover), sym: SYM.test(h.sym) ? h.sym : '' };
   }
   function offer() {
     let text; try { text = sessionStorage.getItem(PENDING); } catch {}
@@ -276,15 +311,16 @@ const Savings = (() => {
     section('savings');
     try { offered = JSON.parse(atob(text.replace(/-/g, '+').replace(/_/g, '/'))).map(clean).filter(Boolean); } catch { offered = []; }
     if (!offered.length) { done(); return toast('That link could not be read'); }
-    const have = new Set(items().map(h => h.id));
+    const have = new Set([...items(), ...policies()].map(h => h.id));
+    if (offered.every(h => h.type === 'lic')) section('lic');
     offered = offered.filter(h => !have.has(h.id));
-    if (!offered.length) { done(); return toast('These are already in your savings'); }
-    $('ilist').innerHTML = offered.map(h => `<li><b>${esc(h.name)}</b>, ${esc(money(worth(h)))}<br><small>Put in ${esc(money(h.invested))}. ${esc(detail(h))}</small></li>`).join('');
+    if (!offered.length) { done(); return toast('These are already added'); }
+    $('ilist').innerHTML = offered.map(h => h.type === 'lic' ? `<li><b>${esc(h.name)}</b>, ${esc(money(h.premium))} a year<br><small>${h.paid} of ${h.years} years paid, ${esc(money(h.invested))} so far.</small></li>` : `<li><b>${esc(h.name)}</b>, ${esc(money(worth(h)))}<br><small>Put in ${esc(money(h.invested))}. ${esc(detail(h))}</small></li>`).join('');
     if (!$('idlg').open) $('idlg').showModal();
   }
   function done() { try { sessionStorage.removeItem(PENDING); } catch {} if ($('idlg').open) $('idlg').close(); }
   $('iyes').onclick = () => {
-    try { const undos = offered.map(h => put(h.id, h)); done(); render(); toast('Added', () => undos.forEach(u => u())); }
+    try { const undos = offered.map(h => put(h.id, h)); done(); render(); renderLic(); toast('Added', () => undos.forEach(u => u())); }
     catch { done(); toast("Couldn't save in this browser"); }
   };
   $('ino').onclick = done;
@@ -292,6 +328,14 @@ const Savings = (() => {
   takeLink();
 
   $('schart').onclick = e => { const m = e.target.dataset?.month; if (m) { chosen = m; lines(items()); } };
+  $('licadd').onclick = () => open(null, 'lic');
+  $('liclist').onclick = e => {
+    const d = e.target.closest('button')?.dataset; if (!d) return;
+    const h = policies().find(x => x.id === (d.paid || d.edit)); if (!h) return;
+    if (d.edit) return open(h);
+    if (demo) return toast('Sign in to add your own policy');
+    try { const undo = put(h.id, { ...h, paid: (h.paid || 0) + 1, invested: Math.round((h.invested + h.premium) * 100) / 100 }); renderLic(); toast('Marked as paid', undo); } catch { toast("Couldn't save in this browser"); }
+  };
   $('sk').onchange = fields;
   $('sadd').onclick = () => open(null);
   $('sq0').onclick = () => $('sdlg').close();
@@ -299,18 +343,19 @@ const Savings = (() => {
   document.querySelector('.sec').onclick = e => { const b = e.target.closest('button'); if (b) section(b.dataset.sec); };
   $('sf').onsubmit = e => {
     e.preventDefault();
-    const type = $('sk').value, invested = num('si'), value = num('sv'), rate = type === 'fd' ? num('sr') : 0, qty = type === 'fd' || type === 'other' ? 0 : num('sq'), mat = type === 'fd' ? num('sa') : 0, monthly = type === 'fd' ? num('so') : 0;
-    if (!(invested > 0)) return fail('Enter the amount you put in.');
-    if ([value, rate, qty, mat, monthly].some(Number.isNaN)) return fail('Use numbers only, for example 25000 or 7.1.');
-    const h = { id: editing?.id || 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type, name: $('sn').value.trim(), invested, value, rate, qty, maturity: type === 'fd' ? $('sm').value : '', start: type === 'fd' ? $('sb').value : '', mat, monthly, sym: type === 'stock' ? $('sx').value.trim().toUpperCase() : '' };
+    const type = $('sk').value, lic = type === 'lic', dated = type === 'fd' || lic, invested = num('si'), value = lic ? 0 : num('sv'), rate = type === 'fd' ? num('sr') : 0, qty = dated || type === 'other' ? 0 : num('sq'), mat = dated ? num('sa') : 0, premium = lic ? num('slp') : 0, years = lic ? num('sly') : 0, paid = lic ? num('sld') : 0, cover = lic ? num('slc') : 0, monthly = type === 'fd' ? num('so') : 0;
+    if (!(invested > 0)) return fail(lic ? 'Enter what you have paid so far.' : 'Enter the amount you put in.');
+    if (lic && !(premium > 0 && years > 0 && years <= 100 && $('sb').value)) return fail('Enter the yearly premium, the years you pay and the first premium date.');
+    if ([value, rate, qty, mat, monthly, premium, years, paid, cover].some(Number.isNaN)) return fail('Use numbers only, for example 25000 or 7.1.');
+    const h = { id: editing?.id || 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type, name: $('sn').value.trim(), invested, value, rate, qty, maturity: dated ? $('sm').value : '', start: dated ? $('sb').value : '', mat, monthly, premium, years, paid, cover, sym: type === 'stock' ? $('sx').value.trim().toUpperCase() : '' };
     if (h.sym && !SYM.test(h.sym)) return fail('Enter the share symbol as your broker shows it, for example INFY.');
     if (!h.name) return fail('Enter a name.');
-    try { const undo = put(h.id, h); $('sdlg').close(); render(); toast('Saved', undo); } catch { fail("Couldn't save in this browser."); }
+    try { const undo = put(h.id, h); $('sdlg').close(); render(); renderLic(); toast('Saved', undo); } catch { fail("Couldn't save in this browser."); }
   };
-  $('sdel').onclick = () => { try { const undo = put(editing.id, null); $('sdlg').close(); render(); toast('Deleted', undo); } catch { fail("Couldn't delete."); } };
+  $('sdel').onclick = () => { try { const undo = put(editing.id, null); $('sdlg').close(); render(); renderLic(); toast('Deleted', undo); } catch { fail("Couldn't delete."); } };
 
   return { show(isDemo) {
     demo = isDemo; let last; try { last = localStorage.getItem(SECTION); } catch {}
-    section(last === 'savings' ? 'savings' : 'money'); sync(); offer();
+    section(last === 'savings' || last === 'lic' ? last : 'money'); sync(); offer();
   } };
 })();

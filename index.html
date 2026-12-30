@@ -65,7 +65,7 @@ sup{font-size:.56em;vertical-align:baseline;position:relative;top:-.5em;font-wei
 .raw pre{margin:0;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:8px;font:14px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}
 .sec{display:flex;gap:4px;margin-bottom:12px}.sec button{flex:1;border-radius:8px;border:1px solid var(--line);background:var(--card);font-weight:600}
 .sec button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-body[data-sec=savings] :is(main,#refresh,#add),body:not([data-sec=savings]) #sav{display:none}body:not([data-view=app]) :is(.sec,#sav){display:none!important}
+body:is([data-sec=savings],[data-sec=lic]) :is(main,#refresh,#add),body:not([data-sec=savings]) #sav,body:not([data-sec=lic]) #licsec{display:none}body:not([data-view=app]) :is(.sec,#sav,#licsec){display:none!important}
 #sav>div{background:var(--card);border-radius:12px;overflow:hidden;margin-bottom:26px;max-width:620px;margin-inline:auto}#sadd{width:calc(100% - 32px);margin:0 16px 16px}
 .fd{--s:light-dark(#2a78d6,#3987e5)}.stock{--s:light-dark(#eb6834,#d95926)}.fund{--s:light-dark(#4a3aa7,#9085e9)}.gold{--s:light-dark(#b97f00,#c98500)}.other{--s:light-dark(#1b8a5a,#2fae78)}
 #sline{border-top:1px solid var(--line)}
@@ -79,6 +79,12 @@ body[data-sec=savings] :is(main,#refresh,#add),body:not([data-sec=savings]) #sav
 .trend rect{fill:transparent;cursor:pointer}.trend .ln{fill:none;stroke:var(--s);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
 .trend stop{stop-color:var(--s)}.trend .pt{fill:var(--s);stroke:var(--card);stroke-width:2}.trend .pt.worked{fill:var(--card);stroke:var(--s)}
 #sval{margin:0 16px 12px;font-size:13px;color:var(--dim);text-align:center}
+#licsec>div{max-width:620px;margin:0 auto 26px}#liclist{display:grid;gap:12px;margin-bottom:12px}#licadd{width:100%}
+.card{background:var(--card);border-radius:12px;padding:16px}.card p{margin:0;color:var(--dim)}.card h2{margin-bottom:2px}
+.due{text-align:center}.due .big{font-size:clamp(34px,9vw,44px)}.due.late{background:var(--warn)}.due .main{width:100%;margin-top:12px}.due a{display:block;margin-top:14px}
+.years{display:grid;grid-template-columns:repeat(auto-fill,minmax(20px,1fr));gap:4px;margin:12px 0 8px}.years i{height:24px;border-radius:4px;background:var(--line)}.years i.done{background:var(--out)}.years i.next{background:none;border:2px solid var(--ink)}
+.pair{display:flex;justify-content:space-between;gap:12px}.pair b{display:block;color:var(--ink);font-size:20px}.pair span:last-child{text-align:right}
+#licsec .edit{justify-self:center}
 h3{display:flex;justify-content:space-between;gap:12px;font-size:16px;margin:0;padding:14px 16px 8px;border-top:1px solid var(--line)}
 .hold{display:grid;grid-template-columns:1fr auto;gap:12px;width:100%;text-align:left;padding:9px 16px;border-top:1px solid var(--line)}.hold b{display:block;overflow-wrap:anywhere}.hold small{color:var(--dim);font-size:14px}.hold>span:last-child{text-align:right}
 .up{color:var(--outink);font-weight:600}.down{color:light-dark(#a4361f,#ff9d85);font-weight:600}
@@ -111,7 +117,7 @@ body[data-view=login] .login{display:block}body:not([data-view=app]) :is(header,
 <p>Read-only. Your emails go from Google to this browser and nowhere else. Savings can sync through a private app folder in your Google Drive.</p>
 </div></div>
 <header><div class="w"><h1>Money tracker</h1><button class="btn" id="refresh">Refresh</button><button class="btn main" id="add">Add</button><button class="btn" id="out">Sign out</button></div></header>
-<nav class="w sec" aria-label="Section"><button data-sec="money" aria-pressed="true">Money</button><button data-sec="savings" aria-pressed="false">Savings</button></nav>
+<nav class="w sec" aria-label="Section"><button data-sec="money" aria-pressed="true">Money</button><button data-sec="savings" aria-pressed="false">Savings</button><button data-sec="lic" aria-pressed="false">LIC</button></nav>
 <main class="w">
 <div id="note"></div>
 <p id="status" role="status">Connecting to Gmail…</p>
@@ -128,12 +134,18 @@ body[data-view=login] .login{display:block}body:not([data-view=app]) :is(header,
 <p id="ssync" role="status"></p><button class="link" id="son" hidden></button>
 <div id="slist"></div>
 </div></section>
+<section id="licsec" class="w" aria-label="LIC policy"><div>
+<div id="liclist"></div>
+<button class="btn" id="licadd">Add policy</button>
+</div></section>
 <dialog id="sdlg" aria-labelledby="sdt"><form id="sf"><h2 id="sdt"></h2>
-<label>Type<select id="sk"><option value="fd">Fixed deposit</option><option value="stock">Stock</option><option value="fund">Mutual fund</option><option value="gold">Gold</option><option value="other">Other</option></select></label>
-<label>Name (bank or company)<input id="sn" maxlength="48" required></label>
-<div class="two"><label>Amount put in<input id="si" inputmode="decimal" required></label><label>Value now (optional)<input id="sv" inputmode="decimal"></label></div>
-<div class="two" id="sfd"><label>Interest % (optional)<input id="sr" inputmode="decimal"></label><label>Maturity date<input id="sm" type="date"></label></div>
-<div class="two" id="sfd2"><label>Start date<input id="sb" type="date"></label><label>Maturity amount<input id="sa" inputmode="decimal"></label></div>
+<label id="skw">Type<select id="sk"><option value="fd">Fixed deposit</option><option value="stock">Stock</option><option value="fund">Mutual fund</option><option value="gold">Gold</option><option value="other">Other</option><option value="lic" hidden>LIC policy</option></select></label>
+<label><span id="snl">Name (bank or company)</span><input id="sn" maxlength="48" required></label>
+<div class="two"><label><span id="sil">Amount put in</span><input id="si" inputmode="decimal" required></label><label id="svw">Value now (optional)<input id="sv" inputmode="decimal"></label></div>
+<div class="two" id="slic"><label>Yearly premium<input id="slp" inputmode="decimal"></label><label>Years you pay<input id="sly" inputmode="numeric"></label></div>
+<div class="two" id="slic2"><label>Years already paid<input id="sld" inputmode="numeric"></label><label>Life cover (optional)<input id="slc" inputmode="decimal"></label></div>
+<div class="two" id="sfd"><label id="srw">Interest % (optional)<input id="sr" inputmode="decimal"></label><label>Maturity date<input id="sm" type="date"></label></div>
+<div class="two" id="sfd2"><label><span id="sbl">Start date</span><input id="sb" type="date"></label><label><span id="sal">Maturity amount</span><input id="sa" inputmode="decimal"></label></div>
 <label id="sfd3">Interest paid to you each month (optional)<input id="so" inputmode="decimal"></label>
 <p id="sfdn" style="margin:0;font-size:14px;color:var(--dim)">With an interest rate and start date, the value now is worked out for you.</p>
 <label id="sxw">Share symbol, for daily price updates (optional)<input id="sx" maxlength="20" autocapitalize="characters" autocomplete="off"></label>
@@ -155,6 +167,6 @@ body[data-view=login] .login{display:block}body:not([data-view=app]) :is(header,
 <script src="config.js?v=3aeeab81"></script>
 <script src="gmail.js?v=52562714"></script>
 <script src="parse.js?v=dba3e4c5"></script>
-<script src="savings.js?v=3afcb758"></script>
+<script src="savings.js?v=7e06e270"></script>
 <script src="app.js?v=23552f9b"></script>
 </body></html>
