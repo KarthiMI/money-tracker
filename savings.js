@@ -14,7 +14,9 @@ const Savings = (() => {
   const money = n => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(n);
   // Stored entries that cannot be read are left untouched, so saving never wipes them
   function load() { const t = localStorage.getItem(KEY); const l = t ? JSON.parse(t) : []; if (!Array.isArray(l)) throw Error('unreadable'); return l; }
-  const items = () => { if (demo) return SAMPLE; try { return load().filter(h => !h.deleted); } catch { return []; } };
+  // An FD is never worth a tiny part of its deposit, so such a "value now" is the monthly interest payout
+  const payout = h => h.type === 'fd' && !h.monthly && h.value > 0 && h.value < h.invested / 10 ? { ...h, monthly: h.value, value: 0 } : h;
+  const items = () => { if (demo) return SAMPLE; try { return load().filter(h => !h.deleted).map(payout); } catch { return []; } };
   const worth = h => h.value || h.invested;
   const sum = (l, f) => l.reduce((n, h) => n + f(h), 0);
   const day = s => new Date(s + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -23,6 +25,7 @@ const Savings = (() => {
     const d = [];
     if (h.type === 'fd') {
       if (h.rate) d.push(h.rate + '% a year');
+      if (h.monthly) d.push(`pays ${money(h.monthly)} a month`);
       if (h.start) d.push('started ' + day(h.start));
       if (h.maturity) { const n = Math.ceil((new Date(h.maturity + 'T23:59') - Date.now()) / 864e5); d.push((n > 0 ? `matures ${day(h.maturity)}` : `matured ${day(h.maturity)}`) + (h.mat ? ` at ${money(h.mat)}` : '')); }
     }
@@ -32,7 +35,8 @@ const Savings = (() => {
   function render() {
     const l = items(), inv = sum(l, h => h.invested), now = sum(l, worth);
     $('stotal').textContent = money(now);
-    $('ssub').innerHTML = l.length ? `Put in ${esc(money(inv))} ${gain(now, inv)}` : 'Nothing added yet';
+    const monthly = sum(l, h => h.monthly || 0);
+    $('ssub').innerHTML = l.length ? `Put in ${esc(money(inv))} ${gain(now, inv)}${monthly ? `<br>Monthly interest ${esc(money(monthly))}` : ''}` : 'Nothing added yet';
     $('slist').innerHTML = Object.entries(TYPES).map(([k, name]) => {
       const g = l.filter(h => h.type === k); if (!g.length) return '';
       return `<h3><span>${name}</span><span>${esc(money(sum(g, worth)))}</span></h3>` + g.map(h => `<button class="hold" data-id="${esc(h.id)}"><span><b>${esc(h.name)}</b><small>${esc(detail(h))}</small></span><span><b>${esc(money(worth(h)))}</b><small>${gain(worth(h), h.invested)}</small></span></button>`).join('');
@@ -91,14 +95,14 @@ const Savings = (() => {
   }
   function fields() {
     const t = $('sk').value;
-    $('sfd').hidden = $('sfd2').hidden = t !== 'fd'; $('sqw').hidden = t === 'fd' || t === 'other';
+    $('sfd').hidden = $('sfd2').hidden = $('sfd3').hidden = t !== 'fd'; $('sqw').hidden = t === 'fd' || t === 'other';
     $('sql').textContent = t === 'gold' ? 'Grams (optional)' : 'Units or shares (optional)';
   }
   function open(h) {
     if (demo) return toast('Sign in to add your own savings');
     editing = h; $('sdt').textContent = h ? 'Edit saving' : 'Add saving';
     $('sk').value = h?.type || 'fd'; $('sn').value = h?.name || ''; $('si').value = h?.invested || ''; $('sv').value = h?.value || '';
-    $('sr').value = h?.rate || ''; $('sm').value = h?.maturity || ''; $('sb').value = h?.start || ''; $('sa').value = h?.mat || ''; $('sq').value = h?.qty || '';
+    $('sr').value = h?.rate || ''; $('sm').value = h?.maturity || ''; $('sb').value = h?.start || ''; $('sa').value = h?.mat || ''; $('so').value = h?.monthly || ''; $('sq').value = h?.qty || '';
     $('sdel').hidden = !h; $('se').hidden = true; fields(); $('sdlg').showModal();
   }
   const fail = m => { $('se').textContent = m; $('se').hidden = false; };
@@ -132,7 +136,7 @@ const Savings = (() => {
   function clean(h) {
     const n = v => Number.isFinite(v) && v > 0 ? v : 0, d = v => /^\d{4}-\d\d-\d\d$/.test(v) ? v : '';
     if (!h || !Object.hasOwn(TYPES, h.type) || !/^[\w-]{1,40}$/.test(h.id) || !String(h.name || '').trim() || !n(h.invested)) return null;
-    return { id: h.id, type: h.type, name: String(h.name).trim().slice(0, 48), invested: h.invested, value: n(h.value), rate: n(h.rate), qty: n(h.qty), maturity: d(h.maturity), start: d(h.start), mat: n(h.mat) };
+    return { id: h.id, type: h.type, name: String(h.name).trim().slice(0, 48), invested: h.invested, value: n(h.value), rate: n(h.rate), qty: n(h.qty), maturity: d(h.maturity), start: d(h.start), mat: n(h.mat), monthly: n(h.monthly) };
   }
   function offer() {
     let text; try { text = sessionStorage.getItem(PENDING); } catch {}
@@ -162,10 +166,10 @@ const Savings = (() => {
   document.querySelector('.sec').onclick = e => { const b = e.target.closest('button'); if (b) section(b.dataset.sec); };
   $('sf').onsubmit = e => {
     e.preventDefault();
-    const type = $('sk').value, invested = num('si'), value = num('sv'), rate = type === 'fd' ? num('sr') : 0, qty = type === 'fd' || type === 'other' ? 0 : num('sq'), mat = type === 'fd' ? num('sa') : 0;
+    const type = $('sk').value, invested = num('si'), value = num('sv'), rate = type === 'fd' ? num('sr') : 0, qty = type === 'fd' || type === 'other' ? 0 : num('sq'), mat = type === 'fd' ? num('sa') : 0, monthly = type === 'fd' ? num('so') : 0;
     if (!(invested > 0)) return fail('Enter the amount you put in.');
-    if ([value, rate, qty, mat].some(Number.isNaN)) return fail('Use numbers only, for example 25000 or 7.1.');
-    const h = { id: editing?.id || 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type, name: $('sn').value.trim(), invested, value, rate, qty, maturity: type === 'fd' ? $('sm').value : '', start: type === 'fd' ? $('sb').value : '', mat };
+    if ([value, rate, qty, mat, monthly].some(Number.isNaN)) return fail('Use numbers only, for example 25000 or 7.1.');
+    const h = { id: editing?.id || 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type, name: $('sn').value.trim(), invested, value, rate, qty, maturity: type === 'fd' ? $('sm').value : '', start: type === 'fd' ? $('sb').value : '', mat, monthly };
     if (!h.name) return fail('Enter a name.');
     try { const undo = put(h.id, h); $('sdlg').close(); render(); toast('Saved', undo); } catch { fail("Couldn't save in this browser."); }
   };
