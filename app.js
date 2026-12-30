@@ -15,7 +15,7 @@ const ICON = {
   salary: 'M3 8h18v12H3zM9 8V4h6v4M3 13h18', received: 'M12 3v13M6 11l6 6 6-6M4 21h16', refund: 'M4 9h11a5 5 0 0 1 0 10H8M8 5L4 9l4 4', interest: 'M5 19L19 5M7 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M17 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4', '': 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9.5 9.5a2.5 2.5 0 1 1 3.500 2.300c-.7.4-1 .8-1 1.700M12 17h.01'
 };
 const PERSON = 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21c0-4 4-6 8-6s8 2 8 6';
-const S = { tab: 'out', month: '', q: '', cur: '', open: {}, mail: [], saved: {}, skipped: [], phase: 'login', demo: false, sample: false };
+const S = { tab: 'out', month: '', q: '', cur: '', open: {}, mail: [], saved: {}, raw: {}, phase: 'login', demo: false, sample: false };
 let busy = false, last = 0, editing = null, limit = {};
 
 const mk = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
@@ -81,13 +81,27 @@ function render() {
     const b = $('tab-' + dir); b.setAttribute('aria-selected', S.tab === dir);
     b.querySelector('small').textContent = fmt(sum(list.filter(t => t.dir === dir && mk(t.date) === S.month)), S.cur, true);
   }
-  $('skip').hidden = !S.skipped.length;
-  $('skip').querySelector('summary').textContent = plural(S.skipped.length, 'email') + ' mentioned money but not counted';
-  $('skip').querySelector('ul').innerHTML = S.skipped.slice(0, 100).map(s => `<li>${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.subject || 'No subject')}</a>` : esc(s.subject || 'No subject')}</li>`).join('');
   note();
 }
 
-const tx = (t, full) => `<button class="tx" data-k="t${esc(t.id)}" data-id="${esc(t.id)}"><span><b>${esc(t.payee || 'Unknown name')}</b><small>${new Date(t.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(full ? { year: 'numeric' } : {}) })}${t.manual ? ', added by you' : ''}</small></span><span>${rich(t.amount, t.cur)}</span></button>`;
+const tx = (t, full) => `<div><button class="tx" data-k="t${esc(t.id)}" data-id="${esc(t.id)}"><span><b>${esc(t.payee || 'Unknown name')}</b><small>${new Date(t.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(full ? { year: 'numeric' } : {}) })}${t.manual ? ', added by you' : ''}</small></span><span>${rich(t.amount, t.cur)}</span></button>${t.manual || S.sample ? '' : message(t)}</div>`;
+// The original email is fetched from Gmail only when asked for
+function message(t) {
+  const r = S.raw[t.id], id = esc(t.id);
+  const b = `<button class="msg" data-raw="${id}" data-k="x${id}" aria-expanded="${!!r?.open}">${r?.open ? 'Hide message' : 'Show message'}</button>`;
+  if (!r?.open) return b;
+  if (!r.mail) return b + `<div class="raw" role="status">${esc(r.error || 'Loading the email…')}</div>`;
+  const rows = [['Subject', r.mail.subject || 'No subject'], ['Received', new Date(r.mail.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })], ['Type', t.dir === 'out' ? 'Debited' : 'Credited'], ['Amount', fmt(t.amount, t.cur)], [t.dir === 'out' ? 'Paid to' : 'From', t.payee || 'Not in the email'], ['Category', CATS[t.dir][t.cat] || 'No category'], ['Reference', t.ref || 'Not in the email']];
+  return b + `<div class="raw"><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><pre tabindex="0">${esc(r.mail.body.replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim())}</pre></div>`;
+}
+async function showRaw(id) {
+  const r = S.raw[id] ??= {};
+  r.open = !r.open; r.error = ''; render();
+  if (!r.open || r.mail) return;
+  try { r.mail = Gmail.message(await Gmail.get('messages/' + encodeURIComponent(id) + '?format=full')); }
+  catch (e) { r.error = e.code === 'signin' ? 'Your Google sign-in has ended. Press Refresh, sign in, then try again.' : "Couldn't load the email. Hide it and try again."; if (e.code === 'signin') S.phase = 'signin'; }
+  render();
+}
 const chunk = (l, key, full) => { const n = limit[key] || 100; return l.slice(0, n).map(t => tx(t, full)).join('') + (l.length > n ? `<button class="tx" data-more="${esc(key)}"><span>Show more</span></button>` : ''); };
 
 function panel(dir, list, months) {
@@ -133,7 +147,7 @@ function read(m) {
   if (!t) return { id: m.id, skip: 1, subject: m.subject.slice(0, 90), url };
   return { id: m.id, ...t, cat: MoneyParse.category(t.dir, t.payee, m.subject + ' ' + m.body), url };
 }
-function take(mails) { const all = Object.values(mails); S.mail = all.filter(m => !m.skip); S.skipped = all.filter(m => m.skip); }
+function take(mails) { const all = Object.values(mails); S.mail = all.filter(m => !m.skip); }
 
 async function sync() {
   if (busy || S.demo) return; busy = true; $('refresh').disabled = true;
@@ -180,7 +194,7 @@ const WHY = {
 };
 let pick = false;
 function login(msg, other) {
-  S.phase = 'login'; S.demo = false; S.mail = []; S.skipped = []; pick = !!other;
+  S.phase = 'login'; S.demo = false; S.mail = []; S.raw = {}; pick = !!other;
   document.body.dataset.view = 'login'; if (!MONEY_CONFIG.clientId) msg = 'Google sign-in is not set up yet. The site owner needs to add the client ID to config.js.';
   $('lmsg').textContent = msg || ''; $('lmsg').hidden = !msg; $('go').disabled = !MONEY_CONFIG.clientId;
 }
@@ -252,6 +266,7 @@ $('panels').onclick = e => {
   else if (d.cat) S.open[d.cat] = !S.open[d.cat];
   else if (d.open) S.open[d.open] = true;
   else if (d.more) limit[d.more] = (limit[d.more] || 100) + 200;
+  else if (d.raw) return showRaw(d.raw);
   else if (d.id) { if (S.sample) return toast('This is a sample, so it can\'t be edited'); const t = real().find(x => x.id === d.id); if (t) edit(t); return; }
   render();
   if (d.open) document.querySelector(`[data-cat="${CSS.escape(d.open)}"]`)?.scrollIntoView({ block: 'center' });

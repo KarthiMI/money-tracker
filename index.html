@@ -55,8 +55,10 @@ sup{font-size:.56em;vertical-align:baseline;position:relative;top:-.5em;font-wei
 .cat b,.tx b{display:block;font-weight:600;overflow-wrap:anywhere}.cat small,.tx small{color:var(--dim);font-size:14px}
 .cat>span:last-child,.tx>span:last-child{text-align:right;white-space:nowrap}
 .tx{display:grid;grid-template-columns:1fr auto;gap:12px;width:100%;text-align:left;padding:9px 16px 9px 56px;border-top:1px solid var(--line);background:var(--bg)}
+.msg{display:block;width:100%;text-align:left;padding:0 16px 0 56px;background:var(--bg);color:var(--outink);font-weight:600;font-size:14px}.in .msg{color:var(--inink)}
+.raw{padding:0 16px 14px;background:var(--bg)}.raw dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:4px 0 10px;font-size:14px}.raw dt{color:var(--dim)}.raw dd{margin:0;overflow-wrap:anywhere}
+.raw pre{margin:0;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:8px;font:14px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}
 .empty{padding:26px 16px 30px;color:var(--dim);text-align:center;border-top:1px solid var(--line)}
-details{margin:0 0 26px;color:var(--dim)}summary{min-height:44px;padding-top:10px;cursor:pointer}details li{overflow-wrap:anywhere;margin:5px 0}
 dialog{border:0;border-radius:14px;background:var(--card);color:var(--ink);padding:20px;width:min(440px,calc(100vw - 24px))}dialog::backdrop{background:#0008}
 form{display:grid;gap:12px}form label{display:grid;gap:4px;font-size:14px;color:var(--dim)}
 form .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}form input,form select{color:var(--ink)}
@@ -89,7 +91,6 @@ body[data-view=login] .login{display:block}body:not([data-view=app]) :is(header,
 <div class="tabs" role="tablist"><button role="tab" id="tab-out" data-tab="out">Debited<small></small></button><button role="tab" id="tab-in" data-tab="in">Credited<small></small></button></div>
 <div class="tools"><input id="q" type="search" placeholder="Search a name or amount" aria-label="Search transactions"><select id="cur" aria-label="Currency" hidden></select></div>
 <div id="panels" data-tab="out"></div>
-<details id="skip" hidden><summary></summary><ul></ul></details>
 </main>
 <dialog id="dlg" aria-labelledby="dt"><form id="f"><h2 id="dt"></h2>
 <div class="two"><label>Type<select id="fd"><option value="out">Debited</option><option value="in">Credited</option></select></label><label>Amount<input id="fa" inputmode="decimal" required></label></div>
