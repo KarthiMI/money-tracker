@@ -113,9 +113,12 @@ body[data-view=login] .login{display:block}body:not([data-view=app]) :is(header,
 <label>Name (bank or company)<input id="sn" maxlength="48" required></label>
 <div class="two"><label>Amount put in<input id="si" inputmode="decimal" required></label><label>Value now (optional)<input id="sv" inputmode="decimal"></label></div>
 <div class="two" id="sfd"><label>Interest % (optional)<input id="sr" inputmode="decimal"></label><label>Maturity date<input id="sm" type="date"></label></div>
+<div class="two" id="sfd2"><label>Start date<input id="sb" type="date"></label><label>Maturity amount<input id="sa" inputmode="decimal"></label></div>
 <label id="sqw"><span id="sql"></span><input id="sq" inputmode="decimal"></label>
 <p id="se" role="alert" style="margin:0" hidden></p>
 <div class="act"><button class="btn main">Save</button><button type="button" class="btn" id="sdel">Delete</button><button type="button" class="btn" id="sq0">Cancel</button></div></form></dialog>
+<dialog id="idlg" aria-labelledby="it"><h2 id="it">Add to your savings?</h2><ul id="ilist" style="padding-left:18px"></ul>
+<div class="act"><button class="btn main" id="iyes">Add these</button><button class="btn" id="ino">Cancel</button></div></dialog>
 <dialog id="dlg" aria-labelledby="dt"><form id="f"><h2 id="dt"></h2>
 <div class="two"><label>Type<select id="fd"><option value="out">Debited</option><option value="in">Credited</option></select></label><label>Amount<input id="fa" inputmode="decimal" required></label></div>
 <label>Name<input id="fp" maxlength="48" required></label>

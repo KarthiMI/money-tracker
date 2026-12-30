@@ -23,7 +23,8 @@ const Savings = (() => {
     const d = [];
     if (h.type === 'fd') {
       if (h.rate) d.push(h.rate + '% a year');
-      if (h.maturity) { const n = Math.ceil((new Date(h.maturity + 'T23:59') - Date.now()) / 864e5); d.push(n > 0 ? `matures ${day(h.maturity)}` : `matured ${day(h.maturity)}`); }
+      if (h.start) d.push('started ' + day(h.start));
+      if (h.maturity) { const n = Math.ceil((new Date(h.maturity + 'T23:59') - Date.now()) / 864e5); d.push((n > 0 ? `matures ${day(h.maturity)}` : `matured ${day(h.maturity)}`) + (h.mat ? ` at ${money(h.mat)}` : '')); }
     }
     if (h.qty) d.push(h.qty + (h.type === 'gold' ? ' grams' : h.qty === 1 ? ' unit' : ' units'));
     return d.join(', ');
@@ -90,14 +91,14 @@ const Savings = (() => {
   }
   function fields() {
     const t = $('sk').value;
-    $('sfd').hidden = t !== 'fd'; $('sqw').hidden = t === 'fd' || t === 'other';
+    $('sfd').hidden = $('sfd2').hidden = t !== 'fd'; $('sqw').hidden = t === 'fd' || t === 'other';
     $('sql').textContent = t === 'gold' ? 'Grams (optional)' : 'Units or shares (optional)';
   }
   function open(h) {
     if (demo) return toast('Sign in to add your own savings');
     editing = h; $('sdt').textContent = h ? 'Edit saving' : 'Add saving';
     $('sk').value = h?.type || 'fd'; $('sn').value = h?.name || ''; $('si').value = h?.invested || ''; $('sv').value = h?.value || '';
-    $('sr').value = h?.rate || ''; $('sm').value = h?.maturity || ''; $('sq').value = h?.qty || '';
+    $('sr').value = h?.rate || ''; $('sm').value = h?.maturity || ''; $('sb').value = h?.start || ''; $('sa').value = h?.mat || ''; $('sq').value = h?.qty || '';
     $('sdel').hidden = !h; $('se').hidden = true; fields(); $('sdlg').showModal();
   }
   const fail = m => { $('se').textContent = m; $('se').hidden = false; };
@@ -119,6 +120,41 @@ const Savings = (() => {
     sync();
   };
   document.addEventListener('visibilitychange', () => { if (!document.hidden && document.body.dataset.sec === 'savings') sync(); });
+  // ---- Adding from a private link ----
+  // Entries travel after the # of a link, which is never sent to a server. Nothing is saved until you confirm.
+  const PENDING = 'mt-add';
+  let offered = [];
+  function takeLink() {
+    const m = location.hash.match(/^#add=([\w-]+)$/); if (!m) return;
+    try { sessionStorage.setItem(PENDING, m[1]); } catch { return; }
+    history.replaceState(null, '', location.pathname);
+  }
+  function clean(h) {
+    const n = v => Number.isFinite(v) && v > 0 ? v : 0, d = v => /^\d{4}-\d\d-\d\d$/.test(v) ? v : '';
+    if (!h || !Object.hasOwn(TYPES, h.type) || !/^[\w-]{1,40}$/.test(h.id) || !String(h.name || '').trim() || !n(h.invested)) return null;
+    return { id: h.id, type: h.type, name: String(h.name).trim().slice(0, 48), invested: h.invested, value: n(h.value), rate: n(h.rate), qty: n(h.qty), maturity: d(h.maturity), start: d(h.start), mat: n(h.mat) };
+  }
+  function offer() {
+    let text; try { text = sessionStorage.getItem(PENDING); } catch {}
+    if (!text || demo) return;
+    section('savings');
+    try { offered = JSON.parse(atob(text.replace(/-/g, '+').replace(/_/g, '/'))).map(clean).filter(Boolean); } catch { offered = []; }
+    if (!offered.length) { done(); return toast('That link could not be read'); }
+    const have = new Set(items().map(h => h.id));
+    offered = offered.filter(h => !have.has(h.id));
+    if (!offered.length) { done(); return toast('These are already in your savings'); }
+    $('ilist').innerHTML = offered.map(h => `<li><b>${esc(h.name)}</b>, ${esc(money(worth(h)))}<br><small>Put in ${esc(money(h.invested))}. ${esc(detail(h))}</small></li>`).join('');
+    if (!$('idlg').open) $('idlg').showModal();
+  }
+  function done() { try { sessionStorage.removeItem(PENDING); } catch {} if ($('idlg').open) $('idlg').close(); }
+  $('iyes').onclick = () => {
+    try { const undos = offered.map(h => put(h.id, h)); done(); render(); toast('Added', () => undos.forEach(u => u())); }
+    catch { done(); toast("Couldn't save in this browser"); }
+  };
+  $('ino').onclick = done;
+  window.addEventListener('hashchange', () => { takeLink(); if (document.body.dataset.view === 'app') offer(); });
+  takeLink();
+
   $('sk').onchange = fields;
   $('sadd').onclick = () => open(null);
   $('sq0').onclick = () => $('sdlg').close();
@@ -126,14 +162,14 @@ const Savings = (() => {
   document.querySelector('.sec').onclick = e => { const b = e.target.closest('button'); if (b) section(b.dataset.sec); };
   $('sf').onsubmit = e => {
     e.preventDefault();
-    const type = $('sk').value, invested = num('si'), value = num('sv'), rate = type === 'fd' ? num('sr') : 0, qty = type === 'fd' || type === 'other' ? 0 : num('sq');
+    const type = $('sk').value, invested = num('si'), value = num('sv'), rate = type === 'fd' ? num('sr') : 0, qty = type === 'fd' || type === 'other' ? 0 : num('sq'), mat = type === 'fd' ? num('sa') : 0;
     if (!(invested > 0)) return fail('Enter the amount you put in.');
-    if ([value, rate, qty].some(Number.isNaN)) return fail('Use numbers only, for example 25000 or 7.1.');
-    const h = { id: editing?.id || 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type, name: $('sn').value.trim(), invested, value, rate, qty, maturity: type === 'fd' ? $('sm').value : '' };
+    if ([value, rate, qty, mat].some(Number.isNaN)) return fail('Use numbers only, for example 25000 or 7.1.');
+    const h = { id: editing?.id || 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type, name: $('sn').value.trim(), invested, value, rate, qty, maturity: type === 'fd' ? $('sm').value : '', start: type === 'fd' ? $('sb').value : '', mat };
     if (!h.name) return fail('Enter a name.');
     try { const undo = put(h.id, h); $('sdlg').close(); render(); toast('Saved', undo); } catch { fail("Couldn't save in this browser."); }
   };
   $('sdel').onclick = () => { try { const undo = put(editing.id, null); $('sdlg').close(); render(); toast('Deleted', undo); } catch { fail("Couldn't delete."); } };
 
-  return { show(isDemo) { demo = isDemo; section('money'); sync(); } };
+  return { show(isDemo) { demo = isDemo; section('money'); sync(); offer(); } };
 })();
