@@ -277,7 +277,7 @@ $('cur').onchange = e => { S.cur = e.target.value; render(); };
 $('add').onclick = () => S.demo ? toast('Sign in to add your own entries') : edit(null);
 $('refresh').onclick = sync;
 setInterval(() => { if (!document.hidden && last && Date.now() - last > 3e5 && S.phase !== 'login') sync(); }, 30000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && last && Date.now() - last > 6e4 && S.phase !== 'login') sync(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && last && Date.now() - last > 3000 && S.phase !== 'login') sync(); });
 $('who').textContent = TARGET;
 if (Gmail.signedIn()) enter(false); else login();
 }

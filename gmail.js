@@ -27,7 +27,7 @@ const Gmail = (() => {
     for (let i = 0; ; i++) {
       if (!signedIn()) throw err('signin');
       let r;
-      try { r = await fetch(API + path, { headers: { Authorization: 'Bearer ' + tok.t } }); }
+      try { r = await fetch(API + path, { cache: 'no-store', headers: { Authorization: 'Bearer ' + tok.t } }); }
       catch { if (i < 2) { await wait(i); continue; } throw err('offline'); }
       if (r.ok) return r.json();
       const why = JSON.stringify(await r.json().catch(() => '')) || '';
