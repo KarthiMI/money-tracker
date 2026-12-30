@@ -3,10 +3,11 @@ const Gmail = (() => {
   const SCOPE = 'https://www.googleapis.com/auth/gmail.readonly', API = 'https://gmail.googleapis.com/gmail/v1/users/me/', KEY = 'mt-token';
   const DRIVE = 'https://www.googleapis.com/auth/drive.appdata';
   let tok = null;
-  try { tok = JSON.parse(sessionStorage.getItem(KEY)); } catch {}
+  // Kept after the app is closed, until Google's hour is up
+  try { tok = JSON.parse(localStorage.getItem(KEY)); } catch {}
   const err = (code, message) => Object.assign(Error(message || code), { code });
   const signedIn = () => !!tok && tok.exp > Date.now() + 60000;
-  const signOut = () => { tok = null; try { sessionStorage.removeItem(KEY); } catch {} };
+  const signOut = () => { tok = null; try { localStorage.removeItem(KEY); } catch {} };
   function signIn(clientId, hint, pick) {
     return new Promise((ok, no) => {
       const g = window.google?.accounts?.oauth2;
@@ -18,7 +19,7 @@ const Gmail = (() => {
           if (!g.hasGrantedAllScopes(r, SCOPE)) return no(err('scope'));
           // Without the Drive box ticked, everything else still works and savings stay on this device
           tok = { t: r.access_token, exp: Date.now() + r.expires_in * 1000, drive: g.hasGrantedAllScopes(r, DRIVE) };
-          try { sessionStorage.setItem(KEY, JSON.stringify(tok)); } catch {}
+          try { localStorage.setItem(KEY, JSON.stringify(tok)); } catch {}
           ok();
         },
         error_callback: e => no(err(e?.type || 'popup'))

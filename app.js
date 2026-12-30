@@ -1,6 +1,6 @@
 {
 const TARGET = MONEY_CONFIG.gmail.toLowerCase();
-const DAYS = 400, CACHE = 'mt-mail1:' + TARGET, EDITS = 'mt-edits:' + TARGET;
+const DAYS = 400, CACHE = 'mt-mail1:' + TARGET, EDITS = 'mt-edits:' + TARGET, MEMBER = 'mt-in:' + TARGET;
 const WORDS = '{debited credited spent withdrawn deposited refund received paid debit "transaction of" "transaction alert"}';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
@@ -127,7 +127,7 @@ function panel(dir, list, months) {
 
 function note() {
   const N = {
-    signin: '<p><b>Your Google sign-in has ended.</b> Sign in again to get new emails. <button class="link" data-signin>Sign in</button></p>',
+    signin: '<p><b>Showing your saved numbers.</b> Google ends a sign-in after about an hour. <button class="link" data-signin>Tap to get new emails</button></p>',
     offline: '<p><b>No connection to Gmail.</b> Check your internet and press Refresh.</p>',
     error: '<p><b>Gmail didn\'t answer.</b> Press Refresh to try again.</p>'
   };
@@ -194,6 +194,7 @@ const WHY = {
 };
 let pick = false;
 function login(msg, other) {
+  if (!S.demo) { try { localStorage.removeItem(MEMBER); } catch {} }
   S.phase = 'login'; S.demo = false; S.mail = []; S.raw = {}; pick = !!other;
   document.body.dataset.view = 'login'; if (!MONEY_CONFIG.clientId) msg = 'Google sign-in is not set up yet. The site owner needs to add the client ID to config.js.';
   // Google's sign-in window cannot report back to an iPhone web app
@@ -207,7 +208,13 @@ function enter(demo) {
   Savings.show(demo); render(); if (!demo) sync();
 }
 async function signIn() {
-  try { await Gmail.signIn(MONEY_CONFIG.clientId, TARGET, pick); enter(false); }
+  try {
+    await Gmail.signIn(MONEY_CONFIG.clientId, TARGET, pick);
+    // Check the account before showing or syncing anything
+    const who = (await Gmail.get('profile')).emailAddress.toLowerCase();
+    if (who !== TARGET) { Gmail.signOut(); return login(`You signed in as ${who}. This website is for ${TARGET}.`, true); }
+    store(MEMBER, 1); enter(false);
+  }
   catch (e) { const m = WHY[e.code] || 'Google sign-in did not finish (' + e.code + ').'; if (S.phase === 'login') login(m, pick); else toast(m); }
 }
 $('go').onclick = signIn;
@@ -281,5 +288,7 @@ $('refresh').onclick = sync;
 setInterval(() => { if (!document.hidden && last && Date.now() - last > 3e5 && S.phase !== 'login') sync(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && last && Date.now() - last > 3000 && S.phase !== 'login') sync(); });
 $('who').textContent = TARGET;
-if (Gmail.signedIn()) enter(false); else login();
+// Once signed in on this device, open straight to the dashboard until Sign out
+let member = false; try { member = !!(localStorage.getItem(MEMBER) || localStorage.getItem(CACHE)); } catch {}
+if (member || Gmail.signedIn()) enter(false); else login();
 }

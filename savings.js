@@ -10,6 +10,7 @@ const Savings = (() => {
     { id: 's2', type: 'stock', name: 'Sample company shares', invested: 25000, value: 28400, qty: 10 },
     { id: 's3', type: 'fund', name: 'Sample index fund', invested: 40000, value: 43150 }
   ];
+  const SECTION = 'mt-section';
   let demo = false, editing = null, timer;
   const money = n => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(n);
   // Stored entries that cannot be read are left untouched, so saving never wipes them
@@ -100,6 +101,7 @@ const Savings = (() => {
   }
   function sync() {
     if (demo) return note('');
+    if (!Gmail.signedIn()) return note('Showing what is saved on this device.', 'Tap to sync');
     if (!Gmail.canDrive()) return note('Saved on this device only.', 'Sync with my Google account');
     if (running) { again = true; return running; }
     note('Syncing…');
@@ -130,6 +132,7 @@ const Savings = (() => {
   const num = id => { const v = $(id).value.replace(/[,\s₹]/g, ''); return v === '' ? 0 : /^\d+(\.\d+)?$/.test(v) ? +v : NaN; };
   function section(name) {
     document.body.dataset.sec = name;
+    try { localStorage.setItem(SECTION, name); } catch {}
     document.querySelectorAll('.sec button').forEach(b => b.setAttribute('aria-pressed', b.dataset.sec === name));
     if (name === 'savings') { render(); sync(); }
   }
@@ -142,7 +145,7 @@ const Savings = (() => {
     }
     catch { return note('Not synced. Google sign-in did not finish.', 'Sync with my Google account'); }
     if (!Gmail.canDrive()) return note('Not synced. Sign in again and tick the Google Drive box.', 'Sync with my Google account');
-    sync();
+    sync(); $('refresh').click();
   };
   document.addEventListener('visibilitychange', () => { if (!document.hidden && document.body.dataset.sec === 'savings') sync(); });
   // ---- Adding from a private link ----
@@ -196,5 +199,8 @@ const Savings = (() => {
   };
   $('sdel').onclick = () => { try { const undo = put(editing.id, null); $('sdlg').close(); render(); toast('Deleted', undo); } catch { fail("Couldn't delete."); } };
 
-  return { show(isDemo) { demo = isDemo; section('money'); sync(); offer(); } };
+  return { show(isDemo) {
+    demo = isDemo; let last; try { last = localStorage.getItem(SECTION); } catch {}
+    section(last === 'savings' ? 'savings' : 'money'); sync(); offer();
+  } };
 })();
