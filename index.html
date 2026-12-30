@@ -58,6 +58,14 @@ sup{font-size:.56em;vertical-align:baseline;position:relative;top:-.5em;font-wei
 .msg{display:block;width:100%;text-align:left;padding:0 16px 0 56px;background:var(--bg);color:var(--outink);font-weight:600;font-size:14px}.in .msg{color:var(--inink)}
 .raw{padding:0 16px 14px;background:var(--bg)}.raw dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:4px 0 10px;font-size:14px}.raw dt{color:var(--dim)}.raw dd{margin:0;overflow-wrap:anywhere}
 .raw pre{margin:0;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:8px;font:14px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}
+.sec{display:flex;gap:4px;margin-bottom:12px}.sec button{flex:1;border-radius:8px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.sec button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+body[data-sec=savings] :is(main,#refresh,#add),body:not([data-sec=savings]) #sav{display:none}body:not([data-view=app]) :is(.sec,#sav){display:none!important}
+#sav>div{background:var(--card);border-radius:12px;overflow:hidden;margin-bottom:26px;max-width:620px;margin-inline:auto}#sadd{width:calc(100% - 32px);margin:0 16px 16px}
+h3{display:flex;justify-content:space-between;gap:12px;font-size:16px;margin:0;padding:14px 16px 8px;border-top:1px solid var(--line)}
+.hold{display:grid;grid-template-columns:1fr auto;gap:12px;width:100%;text-align:left;padding:9px 16px;border-top:1px solid var(--line)}.hold b{display:block;overflow-wrap:anywhere}.hold small{color:var(--dim);font-size:14px}.hold>span:last-child{text-align:right}
+.up{color:var(--outink);font-weight:600}.down{color:light-dark(#a4361f,#ff9d85);font-weight:600}
+.big+p{margin-bottom:14px}
 .empty{padding:26px 16px 30px;color:var(--dim);text-align:center;border-top:1px solid var(--line)}
 dialog{border:0;border-radius:14px;background:var(--card);color:var(--ink);padding:20px;width:min(440px,calc(100vw - 24px))}dialog::backdrop{background:#0008}
 form{display:grid;gap:12px}form label{display:grid;gap:4px;font-size:14px;color:var(--dim)}
@@ -85,6 +93,7 @@ body[data-view=login] .login{display:block}body:not([data-view=app]) :is(header,
 <p>Read-only. Your emails go from Google to this browser and nowhere else.</p>
 </div></div>
 <header><div class="w"><h1>Money tracker</h1><button class="btn" id="refresh">Refresh</button><button class="btn main" id="add">Add</button><button class="btn" id="out">Sign out</button></div></header>
+<nav class="w sec" aria-label="Section"><button data-sec="money" aria-pressed="true">Money</button><button data-sec="savings" aria-pressed="false">Savings</button></nav>
 <main class="w">
 <div id="note"></div>
 <p id="status" role="status">Connecting to Gmail…</p>
@@ -92,6 +101,19 @@ body[data-view=login] .login{display:block}body:not([data-view=app]) :is(header,
 <div class="tools"><input id="q" type="search" placeholder="Search a name or amount" aria-label="Search transactions"><select id="cur" aria-label="Currency" hidden></select></div>
 <div id="panels" data-tab="out"></div>
 </main>
+<section id="sav" class="w" aria-label="Savings"><div>
+<div class="top"><h2>Total savings</h2><div class="big" id="stotal"></div><p id="ssub"></p></div>
+<button class="btn main" id="sadd">Add saving</button>
+<div id="slist"></div>
+</div></section>
+<dialog id="sdlg" aria-labelledby="sdt"><form id="sf"><h2 id="sdt"></h2>
+<label>Type<select id="sk"><option value="fd">Fixed deposit</option><option value="stock">Stock</option><option value="fund">Mutual fund</option><option value="gold">Gold</option><option value="other">Other</option></select></label>
+<label>Name (bank or company)<input id="sn" maxlength="48" required></label>
+<div class="two"><label>Amount put in<input id="si" inputmode="decimal" required></label><label>Value now (optional)<input id="sv" inputmode="decimal"></label></div>
+<div class="two" id="sfd"><label>Interest % (optional)<input id="sr" inputmode="decimal"></label><label>Maturity date<input id="sm" type="date"></label></div>
+<label id="sqw"><span id="sql"></span><input id="sq" inputmode="decimal"></label>
+<p id="se" role="alert" style="margin:0" hidden></p>
+<div class="act"><button class="btn main">Save</button><button type="button" class="btn" id="sdel">Delete</button><button type="button" class="btn" id="sq0">Cancel</button></div></form></dialog>
 <dialog id="dlg" aria-labelledby="dt"><form id="f"><h2 id="dt"></h2>
 <div class="two"><label>Type<select id="fd"><option value="out">Debited</option><option value="in">Credited</option></select></label><label>Amount<input id="fa" inputmode="decimal" required></label></div>
 <label>Name<input id="fp" maxlength="48" required></label>
@@ -105,5 +127,6 @@ body[data-view=login] .login{display:block}body:not([data-view=app]) :is(header,
 <script src="config.js"></script>
 <script src="gmail.js"></script>
 <script src="parse.js"></script>
+<script src="savings.js"></script>
 <script src="app.js"></script>
 </body></html>

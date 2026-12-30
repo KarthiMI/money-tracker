@@ -202,7 +202,7 @@ function enter(demo) {
   S.demo = demo; S.phase = demo ? 'demo' : 'reading'; S.cur = ''; S.month = '';
   document.body.dataset.view = 'app'; $('out').textContent = demo ? 'Sign in' : 'Sign out'; status('');
   if (!demo) { S.saved = load(EDITS, {}); take(load(CACHE, {})); }
-  render(); if (!demo) sync();
+  Savings.show(demo); render(); if (!demo) sync();
 }
 async function signIn() {
   try { await Gmail.signIn(MONEY_CONFIG.clientId, TARGET, pick); enter(false); }
