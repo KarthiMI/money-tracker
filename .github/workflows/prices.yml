@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 scripts/prices.py
       - run: |
-          git add prices.json
+          git add prices.json history.json
           git diff --cached --quiet && exit 0
           git -c user.name="price bot" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Update share prices"
           git pull -q --rebase
