@@ -56,10 +56,6 @@ sup{font-size:.56em;vertical-align:baseline;position:relative;top:-.5em;font-wei
 .cat>span:last-child,.tx>span:last-child{text-align:right;white-space:nowrap}
 .tx{display:grid;grid-template-columns:1fr auto;gap:12px;width:100%;text-align:left;padding:9px 16px 9px 56px;border-top:1px solid var(--line);background:var(--bg)}
 .empty{padding:26px 16px 30px;color:var(--dim);text-align:center;border-top:1px solid var(--line)}
-section.y{margin:26px 0;background:var(--card);border-radius:12px;padding:18px 16px}
-table{width:100%;border-collapse:collapse;margin-top:8px}
-th,td{text-align:right;padding:10px 0 10px 8px;border-top:1px solid var(--line)}th{font-weight:500;color:var(--dim);border:0}
-th:first-child,td:first-child{text-align:left;padding-left:0}tfoot td{font-weight:700;border-top:2px solid var(--ink)}
 details{margin:0 0 26px;color:var(--dim)}summary{min-height:44px;padding-top:10px;cursor:pointer}details li{overflow-wrap:anywhere;margin:5px 0}
 dialog{border:0;border-radius:14px;background:var(--card);color:var(--ink);padding:20px;width:min(440px,calc(100vw - 24px))}dialog::backdrop{background:#0008}
 form{display:grid;gap:12px}form label{display:grid;gap:4px;font-size:14px;color:var(--dim)}
@@ -70,7 +66,6 @@ form .chk{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--in
 #toast button{font-weight:700;text-decoration:underline}
 @media(max-width:859px){#panels[data-tab=out] .in,#panels[data-tab=in] .out{display:none}}
 @media(min-width:860px){.tabs{display:none}#panels{grid-template-columns:1fr 1fr}}
-@media(max-width:480px){table{font-size:14px}}
 .login{display:none;max-width:440px;margin:clamp(20px,9vh,90px) auto;padding:0 16px}
 body[data-view=login] .login{display:block}body:not([data-view=app]) :is(header,main){display:none}
 .login>div{background:var(--card);border-radius:14px;padding:30px 24px;display:grid;gap:14px}.login p{margin:0;color:var(--dim)}.login h1{font-size:32px;line-height:1.1}
@@ -94,7 +89,6 @@ body[data-view=login] .login{display:block}body:not([data-view=app]) :is(header,
 <div class="tabs" role="tablist"><button role="tab" id="tab-out" data-tab="out">Debited<small></small></button><button role="tab" id="tab-in" data-tab="in">Credited<small></small></button></div>
 <div class="tools"><input id="q" type="search" placeholder="Search a name or amount" aria-label="Search transactions"><select id="cur" aria-label="Currency" hidden></select></div>
 <div id="panels" data-tab="out"></div>
-<section class="y"><div style="display:flex;align-items:center;gap:12px"><h2 style="flex:1">Year overview</h2><select id="year" aria-label="Year" style="width:auto"></select></div><table><thead><tr><th>Month</th><th>Credited</th><th>Debited</th><th>Left over</th></tr></thead><tbody id="yb"></tbody><tfoot id="yf"></tfoot></table></section>
 <details id="skip" hidden><summary></summary><ul></ul></details>
 </main>
 <dialog id="dlg" aria-labelledby="dt"><form id="f"><h2 id="dt"></h2>

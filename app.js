@@ -15,7 +15,7 @@ const ICON = {
   salary: 'M3 8h18v12H3zM9 8V4h6v4M3 13h18', received: 'M12 3v13M6 11l6 6 6-6M4 21h16', refund: 'M4 9h11a5 5 0 0 1 0 10H8M8 5L4 9l4 4', interest: 'M5 19L19 5M7 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M17 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4', '': 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9.5 9.5a2.5 2.5 0 1 1 3.500 2.300c-.7.4-1 .8-1 1.700M12 17h.01'
 };
 const PERSON = 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21c0-4 4-6 8-6s8 2 8 6';
-const S = { tab: 'out', month: '', q: '', cur: '', year: '', open: {}, mail: [], saved: {}, skipped: [], phase: 'login', demo: false, sample: false };
+const S = { tab: 'out', month: '', q: '', cur: '', open: {}, mail: [], saved: {}, skipped: [], phase: 'login', demo: false, sample: false };
 let busy = false, last = 0, editing = null, limit = {};
 
 const mk = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
@@ -81,14 +81,6 @@ function render() {
     const b = $('tab-' + dir); b.setAttribute('aria-selected', S.tab === dir);
     b.querySelector('small').textContent = fmt(sum(list.filter(t => t.dir === dir && mk(t.date) === S.month)), S.cur, true);
   }
-  // year table
-  const years = [...new Set([now.slice(0, 4), ...list.map(t => mk(t.date).slice(0, 4))])].sort().reverse();
-  if (!years.includes(S.year)) S.year = S.month.slice(0, 4);
-  $('year').innerHTML = years.map(y => `<option ${y === S.year ? 'selected' : ''}>${y}</option>`).join('');
-  const yr = list.filter(t => mk(t.date).startsWith(S.year)), f = n => esc(fmt(n, S.cur, true));
-  const line = (name, l) => { const i = sum(l.filter(t => t.dir === 'in')), o = sum(l.filter(t => t.dir === 'out')); return `<tr><td>${name}</td><td>${f(i)}</td><td>${f(o)}</td><td>${f(i - o)}</td></tr>`; };
-  $('yb').innerHTML = [...new Set(yr.map(t => mk(t.date)))].map(k => line(mname(k, { month: 'short' }), yr.filter(t => mk(t.date) === k))).join('') || '<tr><td colspan="4">Nothing recorded this year yet.</td></tr>';
-  $('yf').innerHTML = yr.length ? line('Total', yr) : '';
   $('skip').hidden = !S.skipped.length;
   $('skip').querySelector('summary').textContent = plural(S.skipped.length, 'email') + ' mentioned money but not counted';
   $('skip').querySelector('ul').innerHTML = S.skipped.slice(0, 100).map(s => `<li>${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.subject || 'No subject')}</a>` : esc(s.subject || 'No subject')}</li>`).join('');
@@ -267,7 +259,6 @@ $('panels').onclick = e => {
 document.querySelector('.tabs').onclick = e => { const b = e.target.closest('button'); if (b) { S.tab = b.dataset.tab; render(); } };
 $('q').oninput = e => { S.q = e.target.value.trim(); render(); };
 $('cur').onchange = e => { S.cur = e.target.value; render(); };
-$('year').onchange = e => { S.year = e.target.value; render(); };
 $('add').onclick = () => S.demo ? toast('Sign in to add your own entries') : edit(null);
 $('refresh').onclick = sync;
 setInterval(() => { if (!document.hidden && last && Date.now() - last > 3e5 && S.phase !== 'login') sync(); }, 30000);
