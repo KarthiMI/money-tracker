@@ -14,6 +14,7 @@ const ICON = {
   health: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z', leisure: 'M4 6h16v12H4zM10 9.5v5l4-2.5z', cash: 'M3 6h18v12H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5', other: 'M5 6c0-4 14-4 14 0s-14 4-14 0M5 6v12c0 4 14 4 14 0V6M5 12c0 4 14 4 14 0',
   salary: 'M3 8h18v12H3zM9 8V4h6v4M3 13h18', received: 'M12 3v13M6 11l6 6 6-6M4 21h16', refund: 'M4 9h11a5 5 0 0 1 0 10H8M8 5L4 9l4 4', interest: 'M5 19L19 5M7 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M17 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4', '': 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9.5 9.5a2.5 2.5 0 1 1 3.500 2.300c-.7.4-1 .8-1 1.700M12 17h.01'
 };
+const PERSON = 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21c0-4 4-6 8-6s8 2 8 6';
 const S = { tab: 'out', month: '', q: '', cur: '', year: '', open: {}, mail: [], saved: {}, skipped: [], phase: 'login', demo: false, sample: false };
 let busy = false, last = 0, editing = null, limit = {};
 
@@ -107,11 +108,12 @@ function panel(dir, list, months) {
     body = `<p class="rev">${plural(hit.length, 'match').replace('matchs', 'matches')} in all months, ${esc(fmt(sum(hit), S.cur))}</p>` + chunk(hit, dir + 'q', true);
   } else if (!cur.length) body = `<p class="empty">Nothing ${name.toLowerCase()} in ${mname(S.month, { month: 'long' })}.</p>`;
   else {
-    const by = {}; for (const t of cur) (by[CATS[dir][t.cat] ? t.cat : ''] ??= []).push(t);
+    // Without a category, a payment is listed under the name of who was paid
+    const by = {}; for (const t of cur) (by[CATS[dir][t.cat] ? t.cat : norm(t.payee) ? '=' + norm(t.payee) : ''] ??= []).push(t);
     if (by['']) body += `<div class="rev">${plural(by[''].length, 'transaction')} without a category yet<br><button data-open="${dir}:" data-k="r${dir}">Review transactions</button></div>`;
     body += Object.entries(by).sort((a, b) => sum(b[1]) - sum(a[1])).map(([c, l]) => {
-      const p = sum(l) / total * 100, key = dir + ':' + c, o = S.open[key];
-      return `<button class="cat" style="--w:${p.toFixed(1)}%" data-cat="${key}" data-k="c${key}" aria-expanded="${!!o}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[c]}"/></svg><span><b>${esc(CATS[dir][c] || 'No category')}</b><small>${plural(l.length, 'transaction')}</small></span><span><b>${rich(sum(l), S.cur)}</b><small>${p.toFixed(1)}%</small></span></button>` + (o ? chunk(l, key) : '');
+      const p = sum(l) / total * 100, key = dir + ':' + c, o = S.open[key], who = c[0] === '=';
+      return `<button class="cat" style="--w:${p.toFixed(1)}%" data-cat="${key}" data-k="c${key}" aria-expanded="${!!o}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${who ? PERSON : ICON[c]}"/></svg><span><b>${esc(who ? l[0].payee : CATS[dir][c] || 'No category')}</b><small>${who ? (dir === 'out' ? 'Paid to, ' : 'Received from, ') : ''}${plural(l.length, 'transaction')}</small></span><span><b>${rich(sum(l), S.cur)}</b><small>${p.toFixed(1)}%</small></span></button>` + (o ? chunk(l, key) : '');
     }).join('');
   }
   return `<section class="p ${dir}"><div class="top"><h2>${name}</h2><div class="big">${rich(total, S.cur)}</div><p>${mname(S.month, { month: 'long', year: 'numeric' })}</p></div><div class="bars">${months.map(k => `<button data-month="${k}" data-k="m${dir}${k}" aria-pressed="${k === S.month}" aria-label="${mname(k, { month: 'long', year: 'numeric' })}, ${esc(fmt(totals[k] || 0, S.cur))}"><i><b style="height:${(totals[k] ? Math.max(2, totals[k] / max * 100) : 0).toFixed(1)}%"></b></i><span>${mname(k, { month: 'short' })}</span></button>`).join('')}</div>${body}</section>`;
