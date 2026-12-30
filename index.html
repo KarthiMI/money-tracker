@@ -75,6 +75,13 @@ body[data-sec=savings] :is(main,#refresh,#add),body:not([data-sec=savings]) #sav
 .fd{background:light-dark(#2a78d6,#3987e5)}.rest{background:light-dark(#eb6834,#d95926)}
 .key{display:flex;gap:16px;justify-content:center;font-size:13px;color:var(--dim)}.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
 #sinfo{margin:8px 16px 14px;font-size:14px;text-align:center}
+#sline h3{padding-bottom:4px}#schart{padding:0 8px}#schart svg{display:block;width:100%;height:auto}
+#schart text{font-size:12px;fill:var(--dim)}#schart text.on{fill:var(--ink);font-weight:700}#schart .grid{stroke:var(--line)}#schart .cross{stroke:var(--dim);stroke-dasharray:2 3}
+#schart rect{fill:transparent;cursor:pointer}#schart .ln{stroke-width:2;stroke-linecap:round}#schart .dash{stroke-dasharray:5 5}#schart .pt{stroke-width:2;stroke:var(--card)}
+.stock{background:light-dark(#eb6834,#d95926)}.fund{background:light-dark(#4a3aa7,#9085e9)}
+#schart .stock{stroke:light-dark(#eb6834,#d95926)}#schart .fund{stroke:light-dark(#4a3aa7,#9085e9)}
+#schart circle.stock{fill:light-dark(#eb6834,#d95926)}#schart circle.fund{fill:light-dark(#4a3aa7,#9085e9)}#schart circle.worked{fill:var(--card)}#schart circle:not(.worked){stroke:var(--card)}
+#sval{margin:8px 16px 14px;font-size:14px;text-align:center}
 h3{display:flex;justify-content:space-between;gap:12px;font-size:16px;margin:0;padding:14px 16px 8px;border-top:1px solid var(--line)}
 .hold{display:grid;grid-template-columns:1fr auto;gap:12px;width:100%;text-align:left;padding:9px 16px;border-top:1px solid var(--line)}.hold b{display:block;overflow-wrap:anywhere}.hold small{color:var(--dim);font-size:14px}.hold>span:last-child{text-align:right}
 .up{color:var(--outink);font-weight:600}.down{color:light-dark(#a4361f,#ff9d85);font-weight:600}
@@ -121,6 +128,10 @@ body[data-view=login] .login{display:block}body:not([data-view=app]) :is(header,
 <div id="sbars"></div>
 <div class="key"><span><i class="fd"></i>Fixed deposits</span><span><i class="rest"></i>Stocks and other</span></div>
 <p id="sinfo" role="status"></p></div>
+<div id="sline" hidden><h3><span>Stocks and mutual funds</span></h3>
+<div id="schart"></div>
+<div class="key" id="skey"></div>
+<p id="sval" role="status"></p></div>
 <button class="btn main" id="sadd">Add saving</button>
 <p id="ssync" role="status"></p><button class="link" id="son" hidden></button>
 <div id="slist"></div>

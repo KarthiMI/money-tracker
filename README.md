@@ -5,4 +5,4 @@ See [SETUP.md](SETUP.md).
 
 ## Share prices
 
-Once a day after the market closes, a GitHub Action writes `prices.json` with the closing price of every share on BSE. A stock entry with a share symbol is valued as quantity times that price. After buying or selling, change the quantity and the amount put in.
+Once a day after the market closes, a GitHub Action writes `prices.json` with the closing price of every share on BSE, and `history.json` with the month-end prices used by the graph. A stock entry with a share symbol is valued as quantity times that price. After buying or selling, change the quantity and the amount put in.
