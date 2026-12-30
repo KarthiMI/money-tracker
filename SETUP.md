@@ -14,6 +14,11 @@ Google requires each website to have its own free **client ID**. You do this onc
 7. Press **Create**, copy the client ID and paste it into `config.js`. You do not need the client secret; never put it in these files.
    Visitors never see or type the client ID; they only see **Sign in with Google**.
 
+## Add to your phone's home screen
+
+- **iPhone:** open the site in Safari, tap **Share**, then **Add to Home Screen**. Turn **Open as Web App** off, then tap **Add**.
+- **Android:** open the site in Chrome, tap the three dots, then **Add to Home screen** or **Install app**.
+
 ## Sync savings between devices
 
 Open https://console.cloud.google.com/apis/library/drive.googleapis.com and press **Enable**. Then on the

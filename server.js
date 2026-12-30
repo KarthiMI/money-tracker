@@ -1,7 +1,7 @@
 // Runs the website on this computer only: http://localhost:8080
 const http = require('http'), fs = require('fs'), path = require('path');
-const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8' };
-const FILES = ['index.html', 'app.js', 'savings.js', 'parse.js', 'gmail.js', 'config.js'];
+const TYPES = { png: 'image/png', webmanifest: 'application/manifest+json', html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8' };
+const FILES = ['index.html', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'savings.js', 'parse.js', 'gmail.js', 'config.js'];
 http.createServer((q, r) => {
   const f = q.url.split(/[?#]/)[0].slice(1) || 'index.html';
   if (!FILES.includes(f)) { r.writeHead(404); return r.end('Not found'); }

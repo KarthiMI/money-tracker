@@ -196,6 +196,8 @@ let pick = false;
 function login(msg, other) {
   S.phase = 'login'; S.demo = false; S.mail = []; S.raw = {}; pick = !!other;
   document.body.dataset.view = 'login'; if (!MONEY_CONFIG.clientId) msg = 'Google sign-in is not set up yet. The site owner needs to add the client ID to config.js.';
+  // Google's sign-in window cannot report back to an iPhone web app
+  if (!msg && navigator.standalone) msg = 'Sign-in may not work from this icon. If it fails, delete the icon, add it again from Safari and turn off "Open as Web App".';
   $('lmsg').textContent = msg || ''; $('lmsg').hidden = !msg; $('go').disabled = !MONEY_CONFIG.clientId;
 }
 function enter(demo) {
