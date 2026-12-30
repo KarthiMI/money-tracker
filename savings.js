@@ -81,10 +81,9 @@ const Savings = (() => {
   }
   // ---- Month by month ----
   // Each month's total is noted while the month runs, and travels with the entries to your other devices.
-  // Months before that are worked out from FD start dates; shares have no purchase date, so they are left out.
+  // FDs in earlier months are worked out from their start dates.
   const monthKey = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
   const round = n => Math.round(n * 100) / 100;
-  let picked = '';
   const of = (l, type) => round(sum(l.filter(h => h.type === type), worth));
   const split = l => ({ fd: of(l, 'fd'), rest: round(sum(l.filter(h => h.type !== 'fd'), worth)), stock: of(l, 'stock'), fund: of(l, 'fund') });
   function record(l) {
@@ -98,47 +97,21 @@ const Savings = (() => {
     try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { return; }
     sync();
   }
-  function byMonth(l) {
-    let noted = []; if (!demo) try { noted = load().filter(h => h.month); } catch {}
-    const today = new Date(), months = [];
-    for (let i = 5; i >= 0; i--) {
-      const end = new Date(today.getFullYear(), today.getMonth() - i + 1, 0, 12), key = monthKey(end);
-      const kept = noted.find(h => h.month === key);
-      let m;
-      if (!i) m = split(l);
-      else if (kept) m = { fd: kept.fd, rest: kept.rest };
-      else m = { fdOnly: true, rest: 0, fd: round(sum(l.filter(h => h.type === 'fd' && h.start && new Date(h.start + 'T12:00') <= end), h => payoutTotal(h) || estimate(h, end) || h.value || h.invested)) };
-      const total = round(m.fd + m.rest);
-      if (total || months.length) months.push({ ...m, key, total, date: end });
-    }
-    return months;
-  }
-  const short = n => '₹' + (n >= 1e7 ? +(n / 1e7).toFixed(2) + 'Cr' : n >= 1e5 ? +(n / 1e5).toFixed(1) + 'L' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : Math.round(n));
-  function graph(l) {
-    const ms = byMonth(l); $('sgraph').hidden = !ms.length; if (!ms.length) return;
-    const max = Math.max(1, ...ms.map(m => m.total)), name = (m, o) => m.date.toLocaleDateString('en-GB', o);
-    const i = Math.max(0, ms.findIndex(m => m.key === picked) < 0 ? ms.length - 1 : ms.findIndex(m => m.key === picked));
-    const part = (v, c) => v ? `<b class="${c}" style="height:${Math.max(2, v / max * 100).toFixed(1)}%"></b>` : '';
-    $('sbars').innerHTML = ms.map((m, n) => `<button data-month="${m.key}" aria-pressed="${n === i}" aria-label="${name(m, { month: 'long', year: 'numeric' })}, ${esc(money(m.total))}"><em>${short(m.total)}</em><i>${part(m.rest, 'rest')}${part(m.fd, 'fd')}</i><span>${name(m, { month: 'short' })}</span></button>`).join('');
-    const m = ms[i], before = ms[i - 1], change = before ? round(m.total - before.total) : 0;
-    $('sinfo').innerHTML = `<b>${name(m, { month: 'long', year: 'numeric' })}: ${esc(money(m.total))}</b><br>FDs ${esc(money(m.fd))}${m.fdOnly ? '' : `, stocks and other ${esc(money(m.rest))}`}`
-      + (change ? `<br><span class="${change > 0 ? 'up' : 'down'}">${change > 0 ? 'Up' : 'Down'} ${esc(money(Math.abs(change)))}</span> from ${name(before, { month: 'long' })}` : '')
-      + (ms.some(x => x.fdOnly) ? '<br><small>Earlier months count only FDs, from their start dates.</small>' : '');
-  }
-  // ---- Stocks and mutual funds ----
+  // ---- The graph ----
   // A month with no noted total shows what the shares held now were worth at that month's end.
   // Mutual funds have no price source, so they only have the months that were noted.
   let chosen = '';
-  const SERIES = [['stock', 'Stocks'], ['fund', 'Mutual funds']];
+  const SERIES = [['fd', 'Fixed deposits'], ['stock', 'Stocks'], ['fund', 'Mutual funds']];
   function points(l) {
     let noted = []; if (!demo) try { noted = load().filter(h => h.month); } catch {}
     const today = new Date(), stocks = l.filter(h => h.type === 'stock'), out = [];
     for (let i = 5; i >= 0; i--) {
       const end = new Date(today.getFullYear(), today.getMonth() - i + 1, 0, 12), key = monthKey(end), kept = noted.find(h => h.month === key);
-      const p = { key, date: end, stock: 0, fund: 0 };
-      if (!i) Object.assign(p, { stock: of(l, 'stock'), fund: of(l, 'fund') });
+      const p = { key, date: end, fd: 0, stock: 0, fund: 0 };
+      if (!i) Object.assign(p, { fd: of(l, 'fd'), stock: of(l, 'stock'), fund: of(l, 'fund') });
       else {
         p.fund = kept?.fund || 0;
+        p.fd = kept?.fd ?? round(sum(l.filter(h => h.type === 'fd' && h.start && new Date(h.start + 'T12:00') <= end), h => payoutTotal(h) || estimate(h, end) || h.value || h.invested));
         if (kept?.stock !== undefined) p.stock = kept.stock;
         else {
           // Only when every share had a price then, so a later listing does not look like a jump
@@ -148,27 +121,26 @@ const Savings = (() => {
           }
         }
       }
-      if (p.stock || p.fund || out.length) out.push(p);
+      if (p.fd || p.stock || p.fund || out.length) out.push(p);
     }
     return out;
   }
   function lines(l) {
     const ps = points(l), used = SERIES.filter(([k]) => ps.some(p => p[k])); $('sline').hidden = !used.length; if (!used.length) return;
-    const all = ps.flatMap(p => used.map(([k]) => p[k]).filter(Boolean)), low = Math.min(...all), high = Math.max(...all), room = (high - low) * .15 || high * .1;
-    const min = Math.max(0, low - room), max = high + room;
-    const x = n => ps.length === 1 ? 193 : 62 + n * 262 / (ps.length - 1), y = v => (140 - (v - min) / (max - min) * 128).toFixed(1);
-    const label = n => '₹' + (n >= 1e7 ? (n / 1e7).toFixed(2) + 'Cr' : n >= 1e5 ? (n / 1e5).toFixed(2) + 'L' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : Math.round(n));
+    const min = 0, max = Math.max(...ps.flatMap(p => used.map(([k]) => p[k]))) * 1.1;
+    const x = n => ps.length === 1 ? 193 : 62 + n * 262 / (ps.length - 1), y = v => (200 - (v - min) / (max - min) * 188).toFixed(1);
+    const label = n => '₹' + (n >= 1e7 ? +(n / 1e7).toFixed(2) + 'Cr' : n >= 1e5 ? +(n / 1e5).toFixed(1) + 'L' : n >= 1e3 ? +(n / 1e3).toFixed(1) + 'k' : Math.round(n));
     const name = (p, o) => p.date.toLocaleDateString('en-GB', o);
     let at = ps.findIndex(p => p.key === chosen); if (at < 0) at = ps.length - 1;
     let svg = [min, (min + max) / 2, max].map(v => `<line class="grid" x1="48" x2="338" y1="${y(v)}" y2="${y(v)}"/><text x="44" y="${+y(v) + 4}" text-anchor="end">${label(v)}</text>`).join('');
-    svg += `<line class="cross" x1="${x(at)}" x2="${x(at)}" y1="8" y2="142"/>`;
+    svg += `<line class="cross" x1="${x(at)}" x2="${x(at)}" y1="8" y2="202"/>`;
     for (const [k] of used) {
       ps.forEach((p, n) => { const q = ps[n - 1]; if (q?.[k] && p[k]) svg += `<line class="ln ${k}${q.worked && k === 'stock' ? ' dash' : ''}" x1="${x(n - 1)}" y1="${y(q[k])}" x2="${x(n)}" y2="${y(p[k])}"/>`; });
       ps.forEach((p, n) => { if (p[k]) svg += `<circle class="pt ${k}${p.worked && k === 'stock' ? ' worked' : ''}" cx="${x(n)}" cy="${y(p[k])}" r="4.5"/>`; });
     }
-    svg += ps.map((p, n) => `<text x="${x(n)}" y="160" text-anchor="middle"${n === at ? ' class="on"' : ''}>${name(p, { month: 'short' })}</text><rect data-month="${p.key}" x="${x(n) - 24}" y="0" width="48" height="166"/>`).join('');
+    svg += ps.map((p, n) => `<text x="${x(n)}" y="220" text-anchor="middle"${n === at ? ' class="on"' : ''}>${name(p, { month: 'short' })}</text><rect data-month="${p.key}" x="${x(n) - 24}" y="0" width="48" height="226"/>`).join('');
     const p = ps[at], q = ps[at - 1];
-    $('schart').innerHTML = `<svg viewBox="0 0 348 166" role="img" aria-label="${esc(ps.map(m => name(m, { month: 'long' }) + ': ' + used.filter(([k]) => m[k]).map(([k, t]) => t + ' ' + money(m[k])).join(', ')).join('. '))}">${svg}</svg>`;
+    $('schart').innerHTML = `<svg viewBox="0 0 348 226" role="img" aria-label="${esc(ps.map(m => name(m, { month: 'long' }) + ': ' + used.filter(([k]) => m[k]).map(([k, t]) => t + ' ' + money(m[k])).join(', ')).join('. '))}">${svg}</svg>`;
     $('skey').innerHTML = used.map(([k, t]) => `<span><i class="${k}"></i>${t}</span>`).join('');
     $('sval').innerHTML = `<b>${name(p, { month: 'long', year: 'numeric' })}</b>` + used.filter(([k]) => p[k]).map(([k, t]) => {
       const change = q?.[k] ? round(p[k] - q[k]) : 0;
@@ -179,7 +151,7 @@ const Savings = (() => {
   function render() {
     const l = items(), inv = sum(l, h => h.invested), now = sum(l, worth);
     $('stotal').textContent = money(now);
-    record(l); graph(l); lines(l);
+    record(l); lines(l);
     $('ssub').innerHTML = l.length ? `Put in ${esc(money(inv))} ${gain(now, inv)}` : 'Nothing added yet';
     $('slist').innerHTML = Object.entries(TYPES).map(([k, name]) => {
       const g = l.filter(h => h.type === k); if (!g.length) return '';
@@ -306,7 +278,6 @@ const Savings = (() => {
   window.addEventListener('hashchange', () => { takeLink(); if (document.body.dataset.view === 'app') offer(); });
   takeLink();
 
-  $('sbars').onclick = e => { const b = e.target.closest('button'); if (b) { picked = b.dataset.month; graph(items()); $('sbars').querySelector('[aria-pressed=true]').focus(); } };
   $('schart').onclick = e => { const m = e.target.dataset?.month; if (m) { chosen = m; lines(items()); } };
   $('sk').onchange = fields;
   $('sadd').onclick = () => open(null);
