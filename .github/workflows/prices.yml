@@ -1,0 +1,23 @@
+name: Share prices
+on:
+  schedule:
+    - cron: "30 13 * * 1-5"  # 7:00 pm in India, after the market closes
+    - cron: "30 16 * * 1-5"  # 10:00 pm, in case the file was late
+  workflow_dispatch:
+  push:
+    paths: [scripts/prices.py, .github/workflows/prices.yml]
+permissions:
+  contents: write
+concurrency: prices
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/prices.py
+      - run: |
+          git add prices.json
+          git diff --cached --quiet && exit 0
+          git -c user.name="price bot" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Update share prices"
+          git pull -q --rebase
+          git push -q
