@@ -6,7 +6,7 @@ const Savings = (() => {
   const KEY = 'mt-savings:' + MONEY_CONFIG.gmail.toLowerCase();
   const TYPES = { fd: 'Fixed deposits', stock: 'Stocks', fund: 'Mutual funds', gold: 'Gold', other: 'Other savings' };
   const SAMPLE = [
-    { id: 's1', type: 'fd', name: 'Sample bank FD', invested: 100000, value: 0, rate: 7.1, maturity: '2027-08-15' },
+    { id: 's1', type: 'fd', name: 'Sample bank FD', invested: 100000, value: 0, rate: 7.1, start: '2026-08-15', maturity: '2027-08-15' },
     { id: 's2', type: 'stock', name: 'Sample company shares', invested: 25000, value: 28400, qty: 10 },
     { id: 's3', type: 'fund', name: 'Sample index fund', invested: 40000, value: 43150 }
   ];
@@ -17,7 +17,7 @@ const Savings = (() => {
   function load() { const t = localStorage.getItem(KEY); const l = t ? JSON.parse(t) : []; if (!Array.isArray(l)) throw Error('unreadable'); return l; }
   // An FD is never worth a tiny part of its deposit, so such a "value now" is the monthly interest payout
   const payout = h => h.type === 'fd' && !h.monthly && h.value > 0 && h.value < h.invested / 10 ? { ...h, monthly: h.value, value: 0 } : h;
-  const items = () => { if (demo) return SAMPLE; try { return load().filter(h => !h.deleted).map(payout); } catch { return []; } };
+  const items = () => { if (demo) return SAMPLE; try { return load().filter(h => !h.deleted && !h.month).map(payout); } catch { return []; } };
   // FDs that pay interest out (a monthly amount, or a maturity amount no bigger than the deposit)
   function payMonthly(h) {
     if (h.type !== 'fd') return 0;
@@ -32,9 +32,9 @@ const Savings = (() => {
     return Math.round((h.invested + Math.max(0, months) * m) * 100) / 100;
   }
   // Other FDs show the value today: interest is added every quarter, as Indian banks do
-  function estimate(h) {
+  function estimate(h, on) {
     if (h.type !== 'fd' || payMonthly(h) || !h.rate || !h.start || (h.mat && h.mat <= h.invested)) return 0;
-    const at = s => new Date(s + 'T12:00'), now = new Date(); now.setHours(12, 0, 0, 0);
+    const at = s => new Date(s + 'T12:00'), now = on ? new Date(on) : new Date(); now.setHours(12, 0, 0, 0);
     const end = h.maturity && at(h.maturity) < now ? at(h.maturity) : now;
     const days = Math.max(0, Math.round((end - at(h.start)) / 864e5));
     return Math.round(h.invested * (1 + h.rate / 400) ** (4 * days / 365) * 100) / 100;
@@ -75,9 +75,55 @@ const Savings = (() => {
     else if (h.type === 'stock' && h.sym && market.prices) d.push(`no price found for ${h.sym}`);
     return d.join(', ');
   }
+  // ---- Month by month ----
+  // Each month's total is noted while the month runs, and travels with the entries to your other devices.
+  // Months before that are worked out from FD start dates; shares have no purchase date, so they are left out.
+  const monthKey = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  const round = n => Math.round(n * 100) / 100;
+  let picked = '';
+  const split = l => ({ fd: round(sum(l.filter(h => h.type === 'fd'), worth)), rest: round(sum(l.filter(h => h.type !== 'fd'), worth)) });
+  function record(l) {
+    if (demo || l.some(h => h.type === 'stock' && h.sym) && !market.prices) return;
+    let all; try { all = load(); } catch { return; }
+    const month = monthKey(new Date()), id = 'm-' + month, i = all.findIndex(x => x.id === id), was = all[i];
+    const now = split(l);
+    if (was ? was.fd === now.fd && was.rest === now.rest : !l.length) return;
+    const next = { id, month, invested: 0, ...now, updated: Math.max(Date.now(), (was?.updated || 0) + 1) };
+    if (i < 0) all.push(next); else all[i] = next;
+    try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { return; }
+    sync();
+  }
+  function history(l) {
+    let noted = []; if (!demo) try { noted = load().filter(h => h.month); } catch {}
+    const today = new Date(), months = [];
+    for (let i = 5; i >= 0; i--) {
+      const end = new Date(today.getFullYear(), today.getMonth() - i + 1, 0, 12), key = monthKey(end);
+      const kept = noted.find(h => h.month === key);
+      let m;
+      if (!i) m = split(l);
+      else if (kept) m = { fd: kept.fd, rest: kept.rest };
+      else m = { fdOnly: true, rest: 0, fd: round(sum(l.filter(h => h.type === 'fd' && h.start && new Date(h.start + 'T12:00') <= end), h => payoutTotal(h) || estimate(h, end) || h.value || h.invested)) };
+      const total = round(m.fd + m.rest);
+      if (total || months.length) months.push({ ...m, key, total, date: end });
+    }
+    return months;
+  }
+  const short = n => '₹' + (n >= 1e7 ? +(n / 1e7).toFixed(2) + 'Cr' : n >= 1e5 ? +(n / 1e5).toFixed(1) + 'L' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : Math.round(n));
+  function graph(l) {
+    const ms = history(l); $('sgraph').hidden = !ms.length; if (!ms.length) return;
+    const max = Math.max(1, ...ms.map(m => m.total)), name = (m, o) => m.date.toLocaleDateString('en-GB', o);
+    const i = Math.max(0, ms.findIndex(m => m.key === picked) < 0 ? ms.length - 1 : ms.findIndex(m => m.key === picked));
+    const part = (v, c) => v ? `<b class="${c}" style="height:${Math.max(2, v / max * 100).toFixed(1)}%"></b>` : '';
+    $('sbars').innerHTML = ms.map((m, n) => `<button data-month="${m.key}" aria-pressed="${n === i}" aria-label="${name(m, { month: 'long', year: 'numeric' })}, ${esc(money(m.total))}"><em>${short(m.total)}</em><i>${part(m.rest, 'rest')}${part(m.fd, 'fd')}</i><span>${name(m, { month: 'short' })}</span></button>`).join('');
+    const m = ms[i], before = ms[i - 1], change = before ? round(m.total - before.total) : 0;
+    $('sinfo').innerHTML = `<b>${name(m, { month: 'long', year: 'numeric' })}: ${esc(money(m.total))}</b><br>FDs ${esc(money(m.fd))}${m.fdOnly ? '' : `, stocks and other ${esc(money(m.rest))}`}`
+      + (change ? `<br><span class="${change > 0 ? 'up' : 'down'}">${change > 0 ? 'Up' : 'Down'} ${esc(money(Math.abs(change)))}</span> from ${name(before, { month: 'long' })}` : '')
+      + (ms.some(x => x.fdOnly) ? '<br><small>Earlier months count only FDs, from their start dates.</small>' : '');
+  }
   function render() {
     const l = items(), inv = sum(l, h => h.invested), now = sum(l, worth);
     $('stotal').textContent = money(now);
+    record(l); graph(l);
     $('ssub').innerHTML = l.length ? `Put in ${esc(money(inv))} ${gain(now, inv)}` : 'Nothing added yet';
     $('slist').innerHTML = Object.entries(TYPES).map(([k, name]) => {
       const g = l.filter(h => h.type === k); if (!g.length) return '';
@@ -204,6 +250,7 @@ const Savings = (() => {
   window.addEventListener('hashchange', () => { takeLink(); if (document.body.dataset.view === 'app') offer(); });
   takeLink();
 
+  $('sbars').onclick = e => { const b = e.target.closest('button'); if (b) { picked = b.dataset.month; graph(items()); $('sbars').querySelector('[aria-pressed=true]').focus(); } };
   $('sk').onchange = fields;
   $('sadd').onclick = () => open(null);
   $('sq0').onclick = () => $('sdlg').close();
