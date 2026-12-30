@@ -10,7 +10,7 @@ const Savings = (() => {
     { id: 's2', type: 'stock', name: 'Sample company shares', invested: 25000, value: 28400, qty: 10 },
     { id: 's3', type: 'fund', name: 'Sample index fund', invested: 40000, value: 43150 }
   ];
-  const SECTION = 'mt-section';
+  const SECTION = 'mt-section', SYM = /^[A-Z0-9&-]{1,20}$/;
   let demo = false, editing = null, timer;
   const money = n => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(n);
   // Stored entries that cannot be read are left untouched, so saving never wipes them
@@ -39,7 +39,25 @@ const Savings = (() => {
     const days = Math.max(0, Math.round((end - at(h.start)) / 864e5));
     return Math.round(h.invested * (1 + h.rate / 400) ** (4 * days / 365) * 100) / 100;
   }
-  const worth = h => payoutTotal(h) || estimate(h) || h.value || h.invested;
+  // Stocks with a share symbol are valued at the latest closing price in prices.json, which lists the whole market
+  const PRICES = 'mt-prices';
+  let market = {}, asked = 0;
+  try { market = JSON.parse(localStorage.getItem(PRICES)) || {}; } catch {}
+  const price = h => h.type === 'stock' && h.sym && h.qty && market.prices && Object.hasOwn(market.prices, h.sym) ? market.prices[h.sym] : 0;
+  async function getPrices() {
+    if (Date.now() - asked < 10 * 60000) return;
+    asked = Date.now();
+    try {
+      const r = await fetch('prices.json', { cache: 'no-cache' });
+      if (!r.ok) throw Error(r.status);
+      const next = await r.json();
+      if (!next.prices || !next.date) throw Error('unreadable');
+      market = next;
+      try { localStorage.setItem(PRICES, JSON.stringify(next)); } catch {}
+      if (document.body.dataset.sec === 'savings') render();
+    } catch { asked = 0; }
+  }
+  const worth = h => price(h) ? Math.round(h.qty * price(h) * 100) / 100 : payoutTotal(h) || estimate(h) || h.value || h.invested;
   const sum = (l, f) => l.reduce((n, h) => n + f(h), 0);
   const day = s => new Date(s + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const gain = (v, i) => v === i ? '' : `<span class="${v > i ? 'up' : 'down'}">${v > i ? 'Up' : 'Down'} ${esc(money(Math.abs(v - i)))}</span>`;
@@ -53,6 +71,8 @@ const Savings = (() => {
     }
     if (estimate(h)) d.push('value estimated');
     if (h.qty) d.push(h.qty + (h.type === 'gold' ? ' grams' : h.qty === 1 ? ' unit' : ' units'));
+    if (price(h)) d.push(`closed at ${money(price(h))} on ${day(market.date)}`);
+    else if (h.type === 'stock' && h.sym && market.prices) d.push(`no price found for ${h.sym}`);
     return d.join(', ');
   }
   function render() {
@@ -119,13 +139,14 @@ const Savings = (() => {
   function fields() {
     const t = $('sk').value;
     $('sfd').hidden = $('sfd2').hidden = $('sfd3').hidden = $('sfdn').hidden = t !== 'fd'; $('sqw').hidden = t === 'fd' || t === 'other';
+    $('sxw').hidden = t !== 'stock';
     $('sql').textContent = t === 'gold' ? 'Grams (optional)' : 'Units or shares (optional)';
   }
   function open(h) {
     if (demo) return toast('Sign in to add your own savings');
     editing = h; $('sdt').textContent = h ? 'Edit saving' : 'Add saving';
     $('sk').value = h?.type || 'fd'; $('sn').value = h?.name || ''; $('si').value = h?.invested || ''; $('sv').value = h?.value || '';
-    $('sr').value = h?.rate || ''; $('sm').value = h?.maturity || ''; $('sb').value = h?.start || ''; $('sa').value = h?.mat || ''; $('so').value = h?.monthly || ''; $('sq').value = h?.qty || '';
+    $('sr').value = h?.rate || ''; $('sm').value = h?.maturity || ''; $('sb').value = h?.start || ''; $('sa').value = h?.mat || ''; $('so').value = h?.monthly || ''; $('sq').value = h?.qty || ''; $('sx').value = h?.sym || '';
     $('sdel').hidden = !h; $('se').hidden = true; fields(); $('sdlg').showModal();
   }
   const fail = m => { $('se').textContent = m; $('se').hidden = false; };
@@ -134,7 +155,7 @@ const Savings = (() => {
     document.body.dataset.sec = name;
     try { localStorage.setItem(SECTION, name); } catch {}
     document.querySelectorAll('.sec button').forEach(b => b.setAttribute('aria-pressed', b.dataset.sec === name));
-    if (name === 'savings') { render(); sync(); }
+    if (name === 'savings') { render(); sync(); getPrices(); }
   }
 
   $('son').onclick = async () => {
@@ -147,7 +168,7 @@ const Savings = (() => {
     if (!Gmail.canDrive()) return note('Not synced. Sign in again and tick the Google Drive box.', 'Sync with my Google account');
     sync(); $('refresh').click();
   };
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && document.body.dataset.sec === 'savings') sync(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && document.body.dataset.sec === 'savings') { sync(); getPrices(); } });
   // ---- Adding from a private link ----
   // Entries travel after the # of a link, which is never sent to a server. Nothing is saved until you confirm.
   const PENDING = 'mt-add';
@@ -160,7 +181,7 @@ const Savings = (() => {
   function clean(h) {
     const n = v => Number.isFinite(v) && v > 0 ? v : 0, d = v => /^\d{4}-\d\d-\d\d$/.test(v) ? v : '';
     if (!h || !Object.hasOwn(TYPES, h.type) || !/^[\w-]{1,40}$/.test(h.id) || !String(h.name || '').trim() || !n(h.invested)) return null;
-    return { id: h.id, type: h.type, name: String(h.name).trim().slice(0, 48), invested: h.invested, value: n(h.value), rate: n(h.rate), qty: n(h.qty), maturity: d(h.maturity), start: d(h.start), mat: n(h.mat), monthly: n(h.monthly) };
+    return { id: h.id, type: h.type, name: String(h.name).trim().slice(0, 48), invested: h.invested, value: n(h.value), rate: n(h.rate), qty: n(h.qty), maturity: d(h.maturity), start: d(h.start), mat: n(h.mat), monthly: n(h.monthly), sym: SYM.test(h.sym) ? h.sym : '' };
   }
   function offer() {
     let text; try { text = sessionStorage.getItem(PENDING); } catch {}
@@ -193,7 +214,8 @@ const Savings = (() => {
     const type = $('sk').value, invested = num('si'), value = num('sv'), rate = type === 'fd' ? num('sr') : 0, qty = type === 'fd' || type === 'other' ? 0 : num('sq'), mat = type === 'fd' ? num('sa') : 0, monthly = type === 'fd' ? num('so') : 0;
     if (!(invested > 0)) return fail('Enter the amount you put in.');
     if ([value, rate, qty, mat, monthly].some(Number.isNaN)) return fail('Use numbers only, for example 25000 or 7.1.');
-    const h = { id: editing?.id || 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type, name: $('sn').value.trim(), invested, value, rate, qty, maturity: type === 'fd' ? $('sm').value : '', start: type === 'fd' ? $('sb').value : '', mat, monthly };
+    const h = { id: editing?.id || 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type, name: $('sn').value.trim(), invested, value, rate, qty, maturity: type === 'fd' ? $('sm').value : '', start: type === 'fd' ? $('sb').value : '', mat, monthly, sym: type === 'stock' ? $('sx').value.trim().toUpperCase() : '' };
+    if (h.sym && !SYM.test(h.sym)) return fail('Enter the share symbol as your broker shows it, for example INFY.');
     if (!h.name) return fail('Enter a name.');
     try { const undo = put(h.id, h); $('sdlg').close(); render(); toast('Saved', undo); } catch { fail("Couldn't save in this browser."); }
   };
