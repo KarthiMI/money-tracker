@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Money tracker</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; connect-src https://gmail.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; connect-src https://gmail.googleapis.com https://www.googleapis.com/drive/ https://www.googleapis.com/upload/drive/ https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin"><meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
@@ -66,6 +66,7 @@ h3{display:flex;justify-content:space-between;gap:12px;font-size:16px;margin:0;p
 .hold{display:grid;grid-template-columns:1fr auto;gap:12px;width:100%;text-align:left;padding:9px 16px;border-top:1px solid var(--line)}.hold b{display:block;overflow-wrap:anywhere}.hold small{color:var(--dim);font-size:14px}.hold>span:last-child{text-align:right}
 .up{color:var(--outink);font-weight:600}.down{color:light-dark(#a4361f,#ff9d85);font-weight:600}
 .big+p{margin-bottom:14px}
+#ssync{margin:0 16px 4px;font-size:14px;color:var(--dim);text-align:center}#son{display:block;margin:0 auto 8px;text-align:center;padding:0 16px}
 .empty{padding:26px 16px 30px;color:var(--dim);text-align:center;border-top:1px solid var(--line)}
 dialog{border:0;border-radius:14px;background:var(--card);color:var(--ink);padding:20px;width:min(440px,calc(100vw - 24px))}dialog::backdrop{background:#0008}
 form{display:grid;gap:12px}form label{display:grid;gap:4px;font-size:14px;color:var(--dim)}
@@ -90,7 +91,7 @@ body[data-view=login] .login{display:block}body:not([data-view=app]) :is(header,
 <p id="lmsg" role="alert" hidden></p>
 <button class="btn main" id="go">Sign in with Google</button>
 <button class="btn" id="demo">Look around with sample numbers</button>
-<p>Read-only. Your emails go from Google to this browser and nowhere else.</p>
+<p>Read-only. Your emails go from Google to this browser and nowhere else. Savings can sync through a private app folder in your Google Drive.</p>
 </div></div>
 <header><div class="w"><h1>Money tracker</h1><button class="btn" id="refresh">Refresh</button><button class="btn main" id="add">Add</button><button class="btn" id="out">Sign out</button></div></header>
 <nav class="w sec" aria-label="Section"><button data-sec="money" aria-pressed="true">Money</button><button data-sec="savings" aria-pressed="false">Savings</button></nav>
@@ -104,6 +105,7 @@ body[data-view=login] .login{display:block}body:not([data-view=app]) :is(header,
 <section id="sav" class="w" aria-label="Savings"><div>
 <div class="top"><h2>Total savings</h2><div class="big" id="stotal"></div><p id="ssub"></p></div>
 <button class="btn main" id="sadd">Add saving</button>
+<p id="ssync" role="status"></p><button class="link" id="son" hidden></button>
 <div id="slist"></div>
 </div></section>
 <dialog id="sdlg" aria-labelledby="sdt"><form id="sf"><h2 id="sdt"></h2>

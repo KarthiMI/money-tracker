@@ -14,6 +14,12 @@ Google requires each website to have its own free **client ID**. You do this onc
 7. Press **Create**, copy the client ID and paste it into `config.js`. You do not need the client secret; never put it in these files.
    Visitors never see or type the client ID; they only see **Sign in with Google**.
 
+## Sync savings between devices
+
+Open https://console.cloud.google.com/apis/library/drive.googleapis.com and press **Enable**. Then on the
+Savings tab press **Sync with my Google account** and tick the Drive box. The app can only see its own
+hidden folder, not your other Drive files.
+
 ## 2. Run it on your Windows computer
 
 1. Install Node.js from https://nodejs.org if you don't have it.
@@ -26,7 +32,7 @@ Google requires each website to have its own free **client ID**. You do this onc
 - Emails sync by themselves after sign-in and every 5 minutes while the page is open.
 - A Google sign-in lasts about an hour. After that, press Sign in once.
 - While the project is in Testing, Google asks for permission again every 7 days.
-- Emails and your edits stay in this browser. Sign out removes the saved emails.
+- Emails and payment edits stay in this browser. Sign out removes the saved emails.
 
 ## Shareable link (GitHub Pages)
 

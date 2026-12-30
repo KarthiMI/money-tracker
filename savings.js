@@ -1,4 +1,5 @@
-// Savings: FDs, stocks and other holdings typed in by hand. Kept only in this browser, never in the code.
+// Savings: FDs, stocks and other holdings typed in by hand. Kept in this browser and, once allowed,
+// in the app's private folder in your own Google Drive so your devices match. Never in the code.
 const Savings = (() => {
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
@@ -13,7 +14,7 @@ const Savings = (() => {
   const money = n => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(n);
   // Stored entries that cannot be read are left untouched, so saving never wipes them
   function load() { const t = localStorage.getItem(KEY); const l = t ? JSON.parse(t) : []; if (!Array.isArray(l)) throw Error('unreadable'); return l; }
-  const items = () => { if (demo) return SAMPLE; try { return load(); } catch { return []; } };
+  const items = () => { if (demo) return SAMPLE; try { return load().filter(h => !h.deleted); } catch { return []; } };
   const worth = h => h.value || h.invested;
   const sum = (l, f) => l.reduce((n, h) => n + f(h), 0);
   const day = s => new Date(s + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -41,12 +42,51 @@ const Savings = (() => {
     if (undo) { const b = document.createElement('button'); b.textContent = 'Undo'; b.onclick = () => { try { undo(); render(); toast('Undone'); } catch { toast("Couldn't undo"); } }; el.append(b); }
     timer = setTimeout(() => el.hidden = true, 7000);
   }
-  // Changes one entry in the latest stored list; returns a function that puts it back
+  // Changes one entry in the latest stored list; returns a function that puts it back.
+  // A deleted entry stays as a marker, so another device does not bring it back.
   function put(id, h) {
     const l = load(), i = l.findIndex(x => x.id === id), before = l[i];
-    if (!h) l.splice(i, 1); else if (i < 0) l.push(h); else l[i] = h;
+    const next = { ...(h || { id, deleted: true }), updated: Math.max(Date.now(), (before?.updated || 0) + 1) };
+    if (i < 0) l.push(next); else l[i] = next;
     localStorage.setItem(KEY, JSON.stringify(l));
-    return () => put(id, before);
+    sync();
+    return () => put(id, before && !before.deleted ? before : null);
+  }
+
+  // ---- Keeping devices the same ----
+  const FILE = 'mt-savings.json';
+  let running = null, again = false;
+  // Entry by entry, the latest change wins
+  function merge(...lists) {
+    const by = new Map();
+    for (const h of lists.flat()) if (h?.id && (!by.has(h.id) || (h.updated || 0) > (by.get(h.id).updated || 0))) by.set(h.id, h);
+    return [...by.values()].sort((a, b) => a.id < b.id ? -1 : 1);
+  }
+  function note(text, button) {
+    $('ssync').textContent = text; $('son').hidden = !button; if (button) $('son').textContent = button;
+  }
+  async function pull() {
+    const files = await Gmail.readFiles(FILE);
+    if (files.some(f => !Array.isArray(f.data))) throw Error('unreadable');
+    const all = merge(load(), ...files.map(f => f.data)), json = JSON.stringify(all);
+    localStorage.setItem(KEY, json);
+    if (!files.length ? all.length : JSON.stringify(merge(files[0].data)) !== json) await Gmail.writeFile(files[0]?.id, FILE, all);
+  }
+  function sync() {
+    if (demo) return note('');
+    if (!Gmail.canDrive()) return note('Saved on this device only.', 'Sync with my Google account');
+    if (running) { again = true; return running; }
+    note('Syncing…');
+    return running = (async () => {
+      try {
+        do { again = false; await pull(); } while (again);
+        note('Synced with your Google account.');
+      } catch (e) {
+        if (e.code === 'api') note('Not synced. Turn on the Google Drive API in your Google project, then try again.', 'Try again');
+        else if (e.code === 'scope' || e.code === 'signin') note('Not synced. Sign in again to sync.', 'Sync with my Google account');
+        else note('Not synced. Your entries are safe on this device.', 'Try again');
+      } finally { running = null; if (document.body.dataset.sec === 'savings') render(); }
+    })();
   }
   function fields() {
     const t = $('sk').value;
@@ -65,9 +105,20 @@ const Savings = (() => {
   function section(name) {
     document.body.dataset.sec = name;
     document.querySelectorAll('.sec button').forEach(b => b.setAttribute('aria-pressed', b.dataset.sec === name));
-    if (name === 'savings') render();
+    if (name === 'savings') { render(); sync(); }
   }
 
+  $('son').onclick = async () => {
+    try {
+      if (!Gmail.canDrive()) await Gmail.signIn(MONEY_CONFIG.clientId, MONEY_CONFIG.gmail);
+      // Another account picked in the Google window must not receive these entries
+      if ((await Gmail.get('profile')).emailAddress.toLowerCase() !== MONEY_CONFIG.gmail.toLowerCase()) { Gmail.signOut(); return note(`Not synced. Choose ${MONEY_CONFIG.gmail} when you sign in.`, 'Sync with my Google account'); }
+    }
+    catch { return note('Not synced. Google sign-in did not finish.', 'Sync with my Google account'); }
+    if (!Gmail.canDrive()) return note('Not synced. Sign in again and tick the Google Drive box.', 'Sync with my Google account');
+    sync();
+  };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && document.body.dataset.sec === 'savings') sync(); });
   $('sk').onchange = fields;
   $('sadd').onclick = () => open(null);
   $('sq0').onclick = () => $('sdlg').close();
@@ -84,5 +135,5 @@ const Savings = (() => {
   };
   $('sdel').onclick = () => { try { const undo = put(editing.id, null); $('sdlg').close(); render(); toast('Deleted', undo); } catch { fail("Couldn't delete."); } };
 
-  return { show(isDemo) { demo = isDemo; section('money'); } };
+  return { show(isDemo) { demo = isDemo; section('money'); sync(); } };
 })();
