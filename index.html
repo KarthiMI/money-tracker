@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Money tracker</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; connect-src https://gmail.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin"><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f3f3,#111514);--card:light-dark(#fff,#1b2120);--ink:light-dark(#1d2120,#eef2f1);--dim:light-dark(#5f6664,#a2adaa);--line:light-dark(#e2e5e4,#303837);
+--out:light-dark(#3a8478,#4fa597);--outbg:light-dark(#dbeeec,#1f3f3a);--outink:light-dark(#14504a,#8fd6ca);--in:light-dark(#3f68a8,#7199d8);--inbg:light-dark(#dfe8f6,#24344f);--inink:light-dark(#234a86,#a9c6f5);--warn:light-dark(#fff1cc,#40351a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+.w{max-width:1160px;margin:auto;padding-inline:16px}
+header .w{display:flex;align-items:center;gap:8px;padding-block:14px}
+h1{font-size:22px;font-weight:600;margin:0;flex:1}h2{font-size:19px;font-weight:600;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;min-height:44px}
+:focus-visible{outline:2px solid var(--outink);outline-offset:2px}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:0 14px;font-weight:500}
+.main{background:var(--outink);border-color:transparent;color:var(--card);font-weight:600}
+.note{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:14px}
+.note.warn{background:var(--warn);border-color:transparent}
+.note p{margin:0}.note p+p,.note ol{margin:6px 0 0}.note ol{padding-left:20px}
+a,.link{color:var(--outink);font-weight:500}
+.link{padding:0;text-align:left}
+#status{color:var(--dim);font-size:14px;margin:0 0 12px;min-height:20px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--line);border-radius:10px;padding:4px;margin-bottom:12px}
+.tabs button{border-radius:7px;font-weight:600;padding:7px 4px;line-height:1.25}
+.tabs small{display:block;font-weight:500;color:var(--dim);font-size:14px}
+.tabs [aria-selected=true]{background:var(--card)}
+.tools{display:flex;gap:8px;margin-bottom:14px}
+.tools input{flex:1}
+input,select{background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 12px;font-size:16px;width:100%}
+#cur{width:auto}
+#panels{display:grid;gap:20px;align-items:start}
+.p{--c:var(--out);--cb:var(--outbg);--ci:var(--outink);background:var(--card);border-radius:12px;overflow:hidden}
+.p.in{--c:var(--in);--cb:var(--inbg);--ci:var(--inink)}
+.top{text-align:center;padding:22px 16px 0}.top h2{color:var(--ci)}
+.big{font-size:clamp(38px,9vw,50px);font-weight:700;line-height:1.1;margin:6px 0 2px;letter-spacing:-.01em}
+sup{font-size:.56em;vertical-align:baseline;position:relative;top:-.5em;font-weight:600}
+.top p{margin:0;color:var(--dim)}
+.bars{display:flex;overflow-x:auto;margin-top:18px;scrollbar-width:none}
+.bars button{flex:1 0 58px;padding:0 9px;color:var(--ink);font-size:14px}
+.bars i{display:flex;height:128px;align-items:flex-end;border-bottom:2px solid var(--line);margin-inline:-9px;padding-inline:9px}
+.bars b{display:block;width:100%;background:var(--c);border-radius:5px 5px 0 0}
+.bars span{display:block;padding:9px 0 14px}
+.bars [aria-pressed=true] b{background:var(--ink)}.bars [aria-pressed=true] span{font-weight:700}
+.rev{margin:0;padding:12px 16px;background:var(--bg);border-block:1px solid var(--line)}
+.rev button{color:var(--ci);font-weight:600;padding:0}
+.cat{position:relative;display:grid;grid-template-columns:28px 1fr auto;gap:12px;align-items:center;width:100%;text-align:left;padding:11px 16px;border-top:1px solid var(--line);isolation:isolate}
+.cat::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--cb);border-radius:0 6px 6px 0;z-index:-1}
+.cat svg{width:26px;height:26px;fill:none;stroke:var(--ci);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.cat b,.tx b{display:block;font-weight:600;overflow-wrap:anywhere}.cat small,.tx small{color:var(--dim);font-size:14px}
+.cat>span:last-child,.tx>span:last-child{text-align:right;white-space:nowrap}
+.tx{display:grid;grid-template-columns:1fr auto;gap:12px;width:100%;text-align:left;padding:9px 16px 9px 56px;border-top:1px solid var(--line);background:var(--bg)}
+.empty{padding:26px 16px 30px;color:var(--dim);text-align:center;border-top:1px solid var(--line)}
+section.y{margin:26px 0;background:var(--card);border-radius:12px;padding:18px 16px}
+table{width:100%;border-collapse:collapse;margin-top:8px}
+th,td{text-align:right;padding:10px 0 10px 8px;border-top:1px solid var(--line)}th{font-weight:500;color:var(--dim);border:0}
+th:first-child,td:first-child{text-align:left;padding-left:0}tfoot td{font-weight:700;border-top:2px solid var(--ink)}
+details{margin:0 0 26px;color:var(--dim)}summary{min-height:44px;padding-top:10px;cursor:pointer}details li{overflow-wrap:anywhere;margin:5px 0}
+dialog{border:0;border-radius:14px;background:var(--card);color:var(--ink);padding:20px;width:min(440px,calc(100vw - 24px))}dialog::backdrop{background:#0008}
+form{display:grid;gap:12px}form label{display:grid;gap:4px;font-size:14px;color:var(--dim)}
+form .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}form input,form select{color:var(--ink)}
+form .chk{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink)}.chk input{width:22px;min-height:22px;flex:none}
+.act{display:flex;gap:8px;flex-wrap:wrap}.act .main{flex:1}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:10px;padding:4px 16px;display:flex;gap:14px;align-items:center;min-height:44px;width:max-content;max-width:calc(100vw - 24px);z-index:9}
+#toast button{font-weight:700;text-decoration:underline}
+@media(max-width:859px){#panels[data-tab=out] .in,#panels[data-tab=in] .out{display:none}}
+@media(min-width:860px){.tabs{display:none}#panels{grid-template-columns:1fr 1fr}}
+@media(max-width:480px){table{font-size:14px}}
+.login{display:none;max-width:440px;margin:clamp(20px,9vh,90px) auto;padding:0 16px}
+body[data-view=login] .login{display:block}body:not([data-view=app]) :is(header,main){display:none}
+.login>div{background:var(--card);border-radius:14px;padding:30px 24px;display:grid;gap:14px}.login p{margin:0;color:var(--dim)}.login h1{font-size:32px;line-height:1.1}
+.pic{display:flex;gap:8px;align-items:flex-end;height:110px;border-bottom:2px solid var(--line)}.pic i{flex:1;border-radius:5px 5px 0 0;background:var(--out)}.pic i:nth-child(even){background:var(--in)}
+.login .main{width:100%;min-height:50px}.login .main:disabled{opacity:.45;cursor:default}.login #lmsg{background:var(--warn);color:var(--ink);padding:12px;border-radius:8px}.login b{overflow-wrap:anywhere;color:var(--ink)}
+@media(max-width:480px){header .btn{padding:0 10px}header h1{font-size:19px}}
+</style></head><body>
+<div class="login"><div>
+<div class="pic" aria-hidden="true"><i style="height:46%"></i><i style="height:92%"></i><i style="height:60%"></i><i style="height:80%"></i><i style="height:38%"></i><i style="height:100%"></i></div>
+<h1>Money tracker</h1>
+<p>Credited and debited money, read from the bank emails in <b id="who"></b>.</p>
+<p id="lmsg" role="alert" hidden></p>
+<button class="btn main" id="go">Sign in with Google</button>
+<button class="btn" id="demo">Look around with sample numbers</button>
+<p>Read-only. Your emails go from Google to this browser and nowhere else.</p>
+</div></div>
+<header><div class="w"><h1>Money tracker</h1><button class="btn" id="refresh">Refresh</button><button class="btn main" id="add">Add</button><button class="btn" id="out">Sign out</button></div></header>
+<main class="w">
+<div id="note"></div>
+<p id="status" role="status">Connecting to Gmail…</p>
+<div class="tabs" role="tablist"><button role="tab" id="tab-out" data-tab="out">Debited<small></small></button><button role="tab" id="tab-in" data-tab="in">Credited<small></small></button></div>
+<div class="tools"><input id="q" type="search" placeholder="Search a name or amount" aria-label="Search transactions"><select id="cur" aria-label="Currency" hidden></select></div>
+<div id="panels" data-tab="out"></div>
+<section class="y"><div style="display:flex;align-items:center;gap:12px"><h2 style="flex:1">Year overview</h2><select id="year" aria-label="Year" style="width:auto"></select></div><table><thead><tr><th>Month</th><th>Credited</th><th>Debited</th><th>Left over</th></tr></thead><tbody id="yb"></tbody><tfoot id="yf"></tfoot></table></section>
+<details id="skip" hidden><summary></summary><ul></ul></details>
+</main>
+<dialog id="dlg" aria-labelledby="dt"><form id="f"><h2 id="dt"></h2>
+<div class="two"><label>Type<select id="fd"><option value="out">Debited</option><option value="in">Credited</option></select></label><label>Amount<input id="fa" inputmode="decimal" required></label></div>
+<label>Name<input id="fp" maxlength="48" required></label>
+<div class="two"><label>Category<select id="fc"></select></label><label>Date<input id="ft" type="date" required></label></div>
+<label class="chk" id="fal"><input id="fall" type="checkbox"><span>Use this category for this name every time</span></label>
+<a id="fm" target="_blank" rel="noopener">Open the email in Gmail</a>
+<p id="fe" role="alert" style="margin:0" hidden></p>
+<div class="act"><button class="btn main">Save</button><button type="button" class="btn" id="fx"></button><button type="button" class="btn" id="fq">Cancel</button></div></form></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script src="config.js"></script>
+<script src="gmail.js"></script>
+<script src="parse.js"></script>
+<script src="app.js"></script>
+</body></html>
