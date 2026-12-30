@@ -17,24 +17,28 @@ const Savings = (() => {
   // An FD is never worth a tiny part of its deposit, so such a "value now" is the monthly interest payout
   const payout = h => h.type === 'fd' && !h.monthly && h.value > 0 && h.value < h.invested / 10 ? { ...h, monthly: h.value, value: 0 } : h;
   const items = () => { if (demo) return SAMPLE; try { return load().filter(h => !h.deleted).map(payout); } catch { return []; } };
-  // Value today: interest is added every quarter, as Indian banks do. An FD that pays interest out
-  // counts its deposit plus the interest earned so far, without compounding.
-  function estimate(h) {
-    const paysOut = payMonthly(h) > 0;
-    if (h.type !== 'fd' || !h.start || (!paysOut && (!h.rate || (h.mat && h.mat <= h.invested)))) return 0;
-    const at = s => new Date(s + 'T12:00'), now = new Date(); now.setHours(12, 0, 0, 0);
-    const end = h.maturity && at(h.maturity) < now ? at(h.maturity) : now;
-    const days = Math.max(0, Math.round((end - at(h.start)) / 864e5));
-    const total = paysOut ? h.invested + (h.monthly ? h.monthly * 12 : h.invested * h.rate / 100) * days / 365 : h.invested * (1 + h.rate / 400) ** (4 * days / 365);
-    return Math.round(total * 100) / 100;
-  }
   // FDs that pay interest out (a monthly amount, or a maturity amount no bigger than the deposit)
   function payMonthly(h) {
     if (h.type !== 'fd') return 0;
     if (h.monthly) return h.monthly;
     return h.rate && h.mat && h.mat <= h.invested ? Math.round(h.invested * h.rate / 1200) : 0;
   }
-  const worth = h => estimate(h) || h.value || h.invested;
+  // An FD that pays interest out is counted as its deposit plus every monthly payment up to maturity
+  function payoutTotal(h) {
+    const m = payMonthly(h); if (!m || !h.start || !h.maturity) return 0;
+    const a = new Date(h.start + 'T12:00'), b = new Date(h.maturity + 'T12:00');
+    const months = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth() - (b.getDate() < a.getDate() ? 1 : 0);
+    return Math.round((h.invested + Math.max(0, months) * m) * 100) / 100;
+  }
+  // Other FDs show the value today: interest is added every quarter, as Indian banks do
+  function estimate(h) {
+    if (h.type !== 'fd' || payMonthly(h) || !h.rate || !h.start || (h.mat && h.mat <= h.invested)) return 0;
+    const at = s => new Date(s + 'T12:00'), now = new Date(); now.setHours(12, 0, 0, 0);
+    const end = h.maturity && at(h.maturity) < now ? at(h.maturity) : now;
+    const days = Math.max(0, Math.round((end - at(h.start)) / 864e5));
+    return Math.round(h.invested * (1 + h.rate / 400) ** (4 * days / 365) * 100) / 100;
+  }
+  const worth = h => payoutTotal(h) || estimate(h) || h.value || h.invested;
   const sum = (l, f) => l.reduce((n, h) => n + f(h), 0);
   const day = s => new Date(s + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const gain = (v, i) => v === i ? '' : `<span class="${v > i ? 'up' : 'down'}">${v > i ? 'Up' : 'Down'} ${esc(money(Math.abs(v - i)))}</span>`;
@@ -42,9 +46,9 @@ const Savings = (() => {
     const d = [];
     if (h.type === 'fd') {
       if (h.rate) d.push(h.rate + '% a year');
-      if (payMonthly(h)) d.push('interest paid monthly');
+      if (payMonthly(h)) d.push(`interest paid monthly${payoutTotal(h) ? ', value includes all of it to maturity' : ''}`);
       if (h.start) d.push('started ' + day(h.start));
-      if (h.maturity) { const n = Math.ceil((new Date(h.maturity + 'T23:59') - Date.now()) / 864e5); d.push((n > 0 ? `matures ${day(h.maturity)}` : `matured ${day(h.maturity)}`) + (h.mat ? ` at ${money(h.mat)}` : '')); }
+      if (h.maturity) { const n = Math.ceil((new Date(h.maturity + 'T23:59') - Date.now()) / 864e5); d.push((n > 0 ? `matures ${day(h.maturity)}` : `matured ${day(h.maturity)}`) + (payoutTotal(h) || h.mat ? ` at ${money(payoutTotal(h) || h.mat)}` : '')); }
     }
     if (estimate(h)) d.push('value estimated');
     if (h.qty) d.push(h.qty + (h.type === 'gold' ? ' grams' : h.qty === 1 ? ' unit' : ' units'));
