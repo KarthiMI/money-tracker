@@ -17,7 +17,15 @@ const Savings = (() => {
   // An FD is never worth a tiny part of its deposit, so such a "value now" is the monthly interest payout
   const payout = h => h.type === 'fd' && !h.monthly && h.value > 0 && h.value < h.invested / 10 ? { ...h, monthly: h.value, value: 0 } : h;
   const items = () => { if (demo) return SAMPLE; try { return load().filter(h => !h.deleted).map(payout); } catch { return []; } };
-  const worth = h => h.value || h.invested;
+  // Indian bank FDs add interest every quarter. Not for FDs that pay the interest out to you.
+  function estimate(h) {
+    if (h.type !== 'fd' || !h.rate || !h.start || h.monthly || (h.mat && h.mat <= h.invested)) return 0;
+    const at = s => new Date(s + 'T12:00'), now = new Date(); now.setHours(12, 0, 0, 0);
+    const end = h.maturity && at(h.maturity) < now ? at(h.maturity) : now;
+    const days = Math.max(0, Math.round((end - at(h.start)) / 864e5));
+    return Math.round(h.invested * (1 + h.rate / 400) ** (4 * days / 365) * 100) / 100;
+  }
+  const worth = h => estimate(h) || h.value || h.invested;
   const sum = (l, f) => l.reduce((n, h) => n + f(h), 0);
   const day = s => new Date(s + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const gain = (v, i) => v === i ? '' : `<span class="${v > i ? 'up' : 'down'}">${v > i ? 'Up' : 'Down'} ${esc(money(Math.abs(v - i)))}</span>`;
@@ -29,6 +37,7 @@ const Savings = (() => {
       if (h.start) d.push('started ' + day(h.start));
       if (h.maturity) { const n = Math.ceil((new Date(h.maturity + 'T23:59') - Date.now()) / 864e5); d.push((n > 0 ? `matures ${day(h.maturity)}` : `matured ${day(h.maturity)}`) + (h.mat ? ` at ${money(h.mat)}` : '')); }
     }
+    if (estimate(h)) d.push('value estimated from the rate');
     if (h.qty) d.push(h.qty + (h.type === 'gold' ? ' grams' : h.qty === 1 ? ' unit' : ' units'));
     return d.join(', ');
   }
@@ -95,7 +104,7 @@ const Savings = (() => {
   }
   function fields() {
     const t = $('sk').value;
-    $('sfd').hidden = $('sfd2').hidden = $('sfd3').hidden = t !== 'fd'; $('sqw').hidden = t === 'fd' || t === 'other';
+    $('sfd').hidden = $('sfd2').hidden = $('sfd3').hidden = $('sfdn').hidden = t !== 'fd'; $('sqw').hidden = t === 'fd' || t === 'other';
     $('sql').textContent = t === 'gold' ? 'Grams (optional)' : 'Units or shares (optional)';
   }
   function open(h) {
