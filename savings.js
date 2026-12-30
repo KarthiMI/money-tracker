@@ -93,7 +93,7 @@ const Savings = (() => {
     try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { return; }
     sync();
   }
-  function history(l) {
+  function byMonth(l) {
     let noted = []; if (!demo) try { noted = load().filter(h => h.month); } catch {}
     const today = new Date(), months = [];
     for (let i = 5; i >= 0; i--) {
@@ -110,7 +110,7 @@ const Savings = (() => {
   }
   const short = n => '₹' + (n >= 1e7 ? +(n / 1e7).toFixed(2) + 'Cr' : n >= 1e5 ? +(n / 1e5).toFixed(1) + 'L' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : Math.round(n));
   function graph(l) {
-    const ms = history(l); $('sgraph').hidden = !ms.length; if (!ms.length) return;
+    const ms = byMonth(l); $('sgraph').hidden = !ms.length; if (!ms.length) return;
     const max = Math.max(1, ...ms.map(m => m.total)), name = (m, o) => m.date.toLocaleDateString('en-GB', o);
     const i = Math.max(0, ms.findIndex(m => m.key === picked) < 0 ? ms.length - 1 : ms.findIndex(m => m.key === picked));
     const part = (v, c) => v ? `<b class="${c}" style="height:${Math.max(2, v / max * 100).toFixed(1)}%"></b>` : '';
