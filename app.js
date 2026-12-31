@@ -81,8 +81,26 @@ function render() {
     const b = $('tab-' + dir); b.setAttribute('aria-selected', S.tab === dir);
     b.querySelector('small').textContent = fmt(sum(list.filter(t => t.dir === dir && mk(t.date) === S.month)), S.cur, true);
   }
-  note();
+  note(); home();
 }
+// ---- Home: the main figures on one screen ----
+function home() {
+  if (S.phase === 'login') return;
+  const s = Savings.summary(), now = mk(Date.now()), cur = S.cur || 'INR', whole = n => esc(fmt(n, cur, true)), rs = n => esc(fmt(n, 'INR', true));
+  const month = rows().filter(t => t.cur === cur && mk(t.date) === now), of = dir => whole(sum(month.filter(t => t.dir === dir))), name = mname(now, { month: 'long' });
+  const gain = Math.round(s.total - s.invested), n = s.next;
+  const when = n && (n.days > 1 ? `in ${n.days} days` : n.days === 1 ? 'tomorrow' : n.days === 0 ? 'today' : `${-n.days} days overdue`);
+  $('home').innerHTML = `<div class="duo"><button class="tile spent" data-go="money" data-dir="out"><small>Spent in ${name}</small><span class="num">${of('out')}</span></button>`
+    + `<button class="tile got" data-go="money" data-dir="in"><small>Received in ${name}</small><span class="num">${of('in')}</span></button></div>`
+    + `<button class="tile" data-go="savings"><small>Total savings</small><span class="num">${s.count ? rs(s.total) : 'Add your savings'}</span>${gain ? `<small class="${gain > 0 ? 'up' : 'down'}">${gain > 0 ? 'Up' : 'Down'} ${rs(Math.abs(gain))}</small>` : ''}</button>`
+    + `<button class="tile" data-go="lic"><small>Next LIC premium</small><span class="num">${n ? rs(n.premium) : s.policies ? 'All paid' : 'Add your policy'}</span>${n ? `<small>Due ${n.at.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, ${when}</small>` : ''}</button>`;
+}
+document.addEventListener('savings', home);
+$('home').onclick = e => {
+  const d = e.target.closest('button')?.dataset; if (!d) return;
+  if (d.dir) { S.tab = d.dir; S.month = mk(Date.now()); render(); }
+  document.querySelector(`.sec [data-sec=${d.go}]`).click();
+};
 
 const tx = (t, full) => `<div><button class="tx" data-k="t${esc(t.id)}" data-id="${esc(t.id)}"><span><b>${esc(t.payee || 'Unknown name')}</b><small>${new Date(t.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(full ? { year: 'numeric' } : {}) })}${t.manual ? ', added by you' : ''}</small></span><span>${rich(t.amount, t.cur)}</span></button>${t.manual || S.sample ? '' : message(t)}</div>`;
 // The original email is fetched from Gmail only when asked for

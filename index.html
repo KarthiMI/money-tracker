@@ -63,9 +63,9 @@ sup{font-size:.56em;vertical-align:baseline;position:relative;top:-.5em;font-wei
 .msg{display:block;width:100%;text-align:left;padding:0 16px 0 56px;background:var(--bg);color:var(--outink);font-weight:600;font-size:14px}.in .msg{color:var(--inink)}
 .raw{padding:0 16px 14px;background:var(--bg)}.raw dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:4px 0 10px;font-size:14px}.raw dt{color:var(--dim)}.raw dd{margin:0;overflow-wrap:anywhere}
 .raw pre{margin:0;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:8px;font:14px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}
-.sec{display:flex;gap:4px;margin-bottom:12px}.sec button{flex:1;border-radius:8px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.sec{display:flex;gap:4px;margin-bottom:12px}.sec button{flex:1 1 auto;padding:0 6px;white-space:nowrap;border-radius:8px;border:1px solid var(--line);background:var(--card);font-weight:600}
 .sec button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-body:is([data-sec=savings],[data-sec=lic]) :is(main,#refresh,#add),body:not([data-sec=savings]) #sav,body:not([data-sec=lic]) #licsec{display:none}body:not([data-view=app]) :is(.sec,#sav,#licsec){display:none!important}
+body:not([data-sec=money]) :is(main,#add),body:is([data-sec=savings],[data-sec=lic]) :is(#refresh,#msgs),body:not([data-sec=home]) #home,body:not([data-sec=savings]) #sav,body:not([data-sec=lic]) #licsec{display:none}body:not([data-view=app]) :is(.sec,#msgs,#home,#sav,#licsec){display:none!important}
 #sav>div{background:var(--card);border-radius:12px;overflow:hidden;margin-bottom:26px;max-width:620px;margin-inline:auto}#sadd{width:calc(100% - 32px);margin:0 16px 16px}
 .fd{--s:light-dark(#2a78d6,#3987e5)}.stock{--s:light-dark(#eb6834,#d95926)}.fund{--s:light-dark(#4a3aa7,#9085e9)}.gold{--s:light-dark(#b97f00,#c98500)}.other{--s:light-dark(#1b8a5a,#2fae78)}
 #sline{border-top:1px solid var(--line)}
@@ -85,6 +85,10 @@ body:is([data-sec=savings],[data-sec=lic]) :is(main,#refresh,#add),body:not([dat
 .years{display:grid;grid-template-columns:repeat(auto-fill,minmax(20px,1fr));gap:4px;margin:12px 0 8px}.years i{height:24px;border-radius:4px;background:var(--line)}.years i.done{background:var(--out)}.years i.next{background:none;border:2px solid var(--ink)}
 .pair{display:flex;justify-content:space-between;gap:12px}.pair b{display:block;color:var(--ink);font-size:20px}.pair span:last-child{text-align:right}
 #licsec .edit{justify-self:center}
+#home{display:grid;gap:12px;max-width:652px;margin-bottom:26px}
+.tile{display:flex;flex-direction:column;justify-content:flex-start;width:100%;text-align:left;background:var(--card);border-radius:14px;padding:16px}.tile small{display:block;color:var(--dim);font-size:14px}.tile small.up{color:var(--outink)}.tile small.down{color:light-dark(#a4361f,#ff9d85)}.tile .num{margin-bottom:2px}#status:empty{display:none}
+.tile .num{display:block;font-size:32px;font-weight:700;line-height:1.2;margin-top:2px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}.duo .num{font-size:clamp(22px,7vw,30px);margin-top:auto}.duo .spent{border-top:4px solid var(--out)}.duo .got{border-top:4px solid var(--in)}
 h3{display:flex;justify-content:space-between;gap:12px;font-size:16px;margin:0;padding:14px 16px 8px;border-top:1px solid var(--line)}
 .hold{display:grid;grid-template-columns:1fr auto;gap:12px;width:100%;text-align:left;padding:9px 16px;border-top:1px solid var(--line)}.hold b{display:block;overflow-wrap:anywhere}.hold small{color:var(--dim);font-size:14px}.hold>span:last-child{text-align:right}
 .up{color:var(--outink);font-weight:600}.down{color:light-dark(#a4361f,#ff9d85);font-weight:600}
@@ -117,10 +121,13 @@ body[data-view=login] .login{display:block}body:not([data-view=app]) :is(header,
 <p>Read-only. Your emails go from Google to this browser and nowhere else. Savings can sync through a private app folder in your Google Drive.</p>
 </div></div>
 <header><div class="w"><h1>Money tracker</h1><button class="btn" id="refresh">Refresh</button><button class="btn main" id="add">Add</button><button class="btn" id="out">Sign out</button></div></header>
-<nav class="w sec" aria-label="Section"><button data-sec="money" aria-pressed="true">Money</button><button data-sec="savings" aria-pressed="false">Savings</button><button data-sec="lic" aria-pressed="false">EMIs &amp; LIC</button></nav>
-<main class="w">
+<nav class="w sec" aria-label="Section"><button data-sec="home" aria-pressed="true">Home</button><button data-sec="money" aria-pressed="false">Money</button><button data-sec="savings" aria-pressed="false">Savings</button><button data-sec="lic" aria-pressed="false">EMIs &amp; LIC</button></nav>
+<div class="w" id="msgs">
 <div id="note"></div>
 <p id="status" role="status">Connecting to Gmail…</p>
+</div>
+<section id="home" class="w" aria-label="Home"></section>
+<main class="w">
 <div class="tabs" role="tablist"><button role="tab" id="tab-out" data-tab="out">Debited<small></small></button><button role="tab" id="tab-in" data-tab="in">Credited<small></small></button></div>
 <div class="tools"><input id="q" type="search" placeholder="Search a name or amount" aria-label="Search transactions"><select id="cur" aria-label="Currency" hidden></select></div>
 <div id="panels" data-tab="out"></div>
@@ -167,6 +174,6 @@ body[data-view=login] .login{display:block}body:not([data-view=app]) :is(header,
 <script src="config.js?v=3aeeab81"></script>
 <script src="gmail.js?v=52562714"></script>
 <script src="parse.js?v=dba3e4c5"></script>
-<script src="savings.js?v=7e06e270"></script>
-<script src="app.js?v=d8d3195d"></script>
+<script src="savings.js?v=e3afaa1f"></script>
+<script src="app.js?v=5f5f6e89"></script>
 </body></html>

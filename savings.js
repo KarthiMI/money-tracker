@@ -57,11 +57,11 @@ const Savings = (() => {
       if (!next.prices || !next.date) throw Error('unreadable');
       market = next;
       try { localStorage.setItem(PRICES, JSON.stringify(next)); } catch {}
-      if (document.body.dataset.sec === 'savings') render();
+      if (document.body.dataset.sec !== 'money') render();
       const old = await fetch('history.json', { cache: 'no-cache' });
       if (!old.ok) throw Error(old.status);
       past = await old.json();
-      if (document.body.dataset.sec === 'savings') render();
+      if (document.body.dataset.sec !== 'money') render();
     } catch { asked = 0; }
   }
   const worth = h => price(h) ? Math.round(h.qty * price(h) * 100) / 100 : payoutTotal(h) || estimate(h) || h.value || h.invested;
@@ -167,7 +167,7 @@ const Savings = (() => {
   function render() {
     const l = items(), inv = sum(l, h => h.invested), now = sum(l, worth);
     $('stotal').textContent = money(now);
-    record(l); lines(l);
+    record(l); lines(l); changed();
     $('ssub').innerHTML = l.length ? `Put in ${esc(money(inv))} ${gain(now, inv)}` : 'Nothing added yet';
     $('slist').innerHTML = Object.entries(TYPES).map(([k, name]) => {
       const g = l.filter(h => h.type === k); if (!g.length) return '';
@@ -200,7 +200,14 @@ const Savings = (() => {
       + (h.mat || h.cover ? `<div class="card">${pair(h.mat ? 'Expected at maturity' + (h.maturity ? ', ' + new Date(h.maturity + 'T12:00').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '') : '', h.mat ? esc(money(h.mat)) : '', h.cover ? 'Life cover' : '', h.cover ? esc(money(h.cover)) : '')}</div>` : '')
       + `<button class="link edit" data-edit="${esc(h.id)}">Edit policy</button>`;
   }
-  function renderLic() { $('liclist').innerHTML = policies().map(policy).join('') || '<div class="card"><p>Add your policy to see when the next premium is due.</p></div>'; }
+  const changed = () => document.dispatchEvent(new Event('savings'));
+  function renderLic() { $('liclist').innerHTML = policies().map(policy).join('') || '<div class="card"><p>Add your policy to see when the next premium is due.</p></div>'; changed(); }
+  // What the Home screen shows: the savings total and the premium that falls due first
+  function summary() {
+    const l = items(), today = new Date(); today.setHours(12, 0, 0, 0);
+    const next = policies().filter(h => h.start && h.premium && (h.paid || 0) < h.years).map(h => ({ premium: h.premium, at: due(h), days: Math.round((due(h) - today) / 864e5) })).sort((a, b) => a.at - b.at)[0];
+    return { count: l.length, total: sum(l, worth), invested: sum(l, h => h.invested), next, policies: policies().length };
+  }
   function toast(msg, undo) {
     clearTimeout(timer); const el = $('toast'); el.textContent = msg; el.hidden = false;
     if (undo) { const b = document.createElement('button'); b.textContent = 'Undo'; b.onclick = () => { try { undo(); render(); renderLic(); toast('Undone'); } catch { toast("Couldn't undo"); } }; el.append(b); }
@@ -274,9 +281,9 @@ const Savings = (() => {
   const num = id => { const v = $(id).value.replace(/[,\s₹]/g, ''); return v === '' ? 0 : /^\d+(\.\d+)?$/.test(v) ? +v : NaN; };
   function section(name) {
     document.body.dataset.sec = name;
-    try { localStorage.setItem(SECTION, name); } catch {}
+    try { sessionStorage.setItem(SECTION, name); } catch {}
     document.querySelectorAll('.sec button').forEach(b => b.setAttribute('aria-pressed', b.dataset.sec === name));
-    if (name === 'savings') { render(); sync(); getPrices(); }
+    if (name === 'savings' || name === 'home') { render(); renderLic(); sync(); getPrices(); }
     if (name === 'lic') { renderLic(); sync(); }
   }
 
@@ -290,7 +297,7 @@ const Savings = (() => {
     if (!Gmail.canDrive()) return note('Not synced. Sign in again and tick the Google Drive box.', 'Sync with my Google account');
     sync(); $('refresh').click();
   };
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && document.body.dataset.sec !== 'money') { sync(); if (document.body.dataset.sec === 'savings') getPrices(); else renderLic(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && document.body.dataset.sec !== 'money') { sync(); if (document.body.dataset.sec !== 'lic') getPrices(); renderLic(); } });
   // ---- Adding from a private link ----
   // Entries travel after the # of a link, which is never sent to a server. Nothing is saved until you confirm.
   const PENDING = 'mt-add';
@@ -354,8 +361,9 @@ const Savings = (() => {
   };
   $('sdel').onclick = () => { try { const undo = put(editing.id, null); $('sdlg').close(); render(); renderLic(); toast('Deleted', undo); } catch { fail("Couldn't delete."); } };
 
-  return { show(isDemo) {
-    demo = isDemo; let last; try { last = localStorage.getItem(SECTION); } catch {}
-    section(last === 'savings' || last === 'lic' ? last : 'money'); sync(); offer();
+  return { summary, show(isDemo) {
+    // A reload stays where you were; opening the app afresh starts at Home
+    demo = isDemo; let last; try { last = sessionStorage.getItem(SECTION); } catch {}
+    section(['money', 'savings', 'lic'].includes(last) ? last : 'home'); sync(); offer();
   } };
 })();
