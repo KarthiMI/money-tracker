@@ -25,7 +25,7 @@ const Savings = (() => {
   const policies = () => { if (demo) return SAMPLE_LIC; try { return load().filter(h => !h.deleted && h.type === 'lic'); } catch { return []; } };
   // An FD is never worth a tiny part of its deposit, so such a "value now" is the monthly interest payout
   const payout = h => h.type === 'fd' && !h.monthly && h.value > 0 && h.value < h.invested / 10 ? { ...h, monthly: h.value, value: 0 } : h;
-  const items = () => { if (demo) return SAMPLE; try { return load().filter(h => !h.deleted && !h.month && h.type !== 'lic').map(payout); } catch { return []; } };
+  const items = () => { if (demo) return SAMPLE; try { return load().filter(h => !h.deleted && !h.month && h.type !== 'lic' && h.type !== 'emi').map(payout); } catch { return []; } };
   // FDs that pay interest out (a monthly amount, or a maturity amount no bigger than the deposit)
   function payMonthly(h) {
     if (h.type !== 'fd') return 0;
@@ -163,8 +163,22 @@ const Savings = (() => {
       + `<p><small>${have.length > 1 ? `Low ${esc(shortly(low))}, high ${esc(shortly(high))}` : 'The line starts next month'}</small><span>${latest ? '' : name(at, { month: 'short' }) + ': '}${change ? `<span class="${change > 0 ? 'up' : 'down'}">${change > 0 ? '▲' : '▼'} ${esc(rupees(Math.abs(change)))}</span> ${latest ? 'since' : 'from'} ${short(since)}` : ''}</span></p>`
       + `<svg viewBox="0 0 348 124" role="img" aria-label="${esc(label)}">${svg}</svg></div>`;
   }
+  let graphs = false;
+  function nextFd(l) {
+    const h = l.filter(h => h.type === 'fd' && h.maturity && daysTo(new Date(h.maturity + 'T12:00')) >= 0).sort((a, b) => a.maturity < b.maturity ? -1 : 1)[0];
+    $('snext').hidden = !h; if (!h) return;
+    $('snext').innerHTML = `<small>Next FD maturing</small><span class="pairline"><b>${esc(h.name)}</b><b>${esc(money(expected(h)))}</b></span><small>${day(h.maturity)}, ${inDays(daysTo(new Date(h.maturity + 'T12:00')))}</small>`;
+  }
+  // Each share's gain since buying, and its change on the latest trading day
+  function stockSide(h) {
+    const w = worth(h), pct = h.invested ? ` (${Math.abs((w - h.invested) / h.invested * 100).toFixed(1)}%)` : '', before = price(h) && market.prev?.[h.sym];
+    const move = before ? (price(h) - before) / before * 100 : null;
+    return (w === h.invested ? '' : `<small><span class="${w > h.invested ? 'up' : 'down'}">${w > h.invested ? 'Up' : 'Down'} ${esc(money(Math.abs(w - h.invested)))}${pct}</span></small>`)
+      + (move === null ? '' : `<small class="${move < 0 ? 'down' : 'up'}">${move < 0 ? '▼' : '▲'} ${Math.abs(move).toFixed(2)}% on ${new Date(market.date + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</small>`);
+  }
   function lines(l) {
-    const ps = points(l), used = SERIES.filter(([k]) => ps.some(p => p[k])); $('sline').hidden = !l.length; if (!l.length) return;
+    const ps = points(l), used = SERIES.filter(([k]) => ps.some(p => p[k])); $('sgraphs').hidden = !l.length; $('sline').hidden = !l.length || !graphs;
+    $('sgraphs').textContent = graphs ? 'Hide graphs' : 'Show graphs'; $('sgraphs').setAttribute('aria-expanded', graphs); if (!l.length) return;
     split_(l);
     $('schart').innerHTML = used.map(([k, title]) => chart(ps, k, title)).join('');
     $('sval').textContent = used.some(([k]) => k === 'stock') && ps.some(p => p.worked) ? "Hollow points: today's shares at that month's prices." : '';
@@ -172,11 +186,11 @@ const Savings = (() => {
   function render() {
     const l = items(), inv = sum(l, h => h.invested), now = sum(l, worth);
     $('stotal').textContent = money(now);
-    record(l); lines(l); changed();
+    record(l); nextFd(l); lines(l); changed();
     $('ssub').innerHTML = l.length ? `Put in ${esc(money(inv))} ${gain(now, inv)}` : 'Nothing added yet';
     $('slist').innerHTML = Object.entries(TYPES).map(([k, name]) => {
       const g = l.filter(h => h.type === k); if (!g.length) return '';
-      return `<h3><span>${name}</span><span>${esc(money(sum(g, worth)))}</span></h3>` + g.map(h => `<button class="hold" data-id="${esc(h.id)}"><span><b>${esc(h.name)}</b><small>${esc(detail(h))}</small></span><span><b>${esc(money(worth(h)))}</b><small>${gain(worth(h), h.invested)}</small></span></button>`).join('');
+      return `<h3><span>${name}</span><span>${esc(money(sum(g, worth)))}</span></h3>` + g.map(h => `<button class="hold" data-id="${esc(h.id)}"><span><b>${esc(h.name)}</b><small>${esc(detail(h))}</small></span><span><b>${esc(money(worth(h)))}</b>${h.type === 'stock' ? stockSide(h) : `<small>${gain(worth(h), h.invested)}</small>`}</span></button>`).join('');
     }).join('') || '<p class="empty">Add your first FD, stock or other saving.</p>';
   }
   // The premium after the ones marked paid falls due that many years after the first one
@@ -200,21 +214,51 @@ const Savings = (() => {
         + (at && days >= 0 ? `<a href="${esc(reminder(h))}" target="_blank" rel="noopener">Add a yearly reminder to your calendar</a>` : '') + '</div>';
     const boxes = Array.from({ length: Math.min(h.years, 100) }, (_, i) => `<i${i < h.paid ? ' class="done"' : i === (h.paid || 0) ? ' class="next"' : ''}></i>`).join('');
     const pair = (a, x, b, y) => `<p class="pair"><span>${a}<b>${x}</b></span><span>${b}<b>${y}</b></span></p>`;
-    return top + `<div class="card"><p>${h.paid || 0} of ${h.years} years paid</p><div class="years" aria-hidden="true">${boxes}</div>`
+    // What to keep aside each month so the premium is ready on its date
+    let aside = '';
+    if (at && days > 0) {
+      const months = Math.max(1, Math.floor(days / 30.4)), yearly = Math.ceil(h.premium / 12);
+      aside = months < 12 ? `<div class="card"><p>Set aside for this premium</p><h2>${esc(money(Math.ceil(h.premium / months)))} a month</h2><p>for ${months === 1 ? 'the next month' : `the next ${months} months`}, then ${esc(money(yearly))} a month for the years after.</p></div>`
+        : `<div class="card"><p>Set aside for the next premium</p><h2>${esc(money(yearly))} a month</h2></div>`;
+    }
+    return top + aside + `<div class="card"><p>${h.paid || 0} of ${h.years} years paid</p><div class="years" aria-hidden="true">${boxes}</div>`
       + pair('Paid so far', esc(money(h.invested)), 'Still to pay', esc(money(left * h.premium))) + '</div>'
       + (h.mat || h.cover ? `<div class="card">${pair(h.mat ? 'Expected at maturity' + (h.maturity ? ', ' + new Date(h.maturity + 'T12:00').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '') : '', h.mat ? esc(money(h.mat)) : '', h.cover ? 'Life cover' : '', h.cover ? esc(money(h.cover)) : '')}</div>` : '')
       + `<button class="link edit" data-edit="${esc(h.id)}">Edit policy</button>`;
   }
+  // An FD is expected to be worth its maturity amount; anything else is shown at its value now
+  const expected = h => h.type !== 'fd' ? worth(h) : payoutTotal(h) || h.mat || (h.maturity && estimate(h, h.maturity + 'T12:00')) || worth(h);
+  const noon = () => { const d = new Date(); d.setHours(12, 0, 0, 0); return d; };
+  const daysTo = d => Math.round((d - noon()) / 864e5);
+  const inDays = n => n > 1 ? `in ${n} days` : n === 1 ? 'tomorrow' : n === 0 ? 'today' : `${-n} days overdue`;
+  // ---- Loan EMIs ----
+  // Monthly loan payments are taken by the bank, so each one counts as paid once its date has passed
+  const loans = () => { if (demo) return []; try { return load().filter(h => !h.deleted && h.type === 'emi'); } catch { return []; } };
+  function emiDate(h, k) {
+    const [y, m, d] = h.start.split('-').map(Number), last = new Date(y, m + k, 0).getDate();
+    return new Date(y, m - 1 + k, Math.min(d, last), 12);
+  }
+  const emiPaid = h => { let k = 0; while (k < h.years && emiDate(h, k) <= noon()) k++; return k; };
+  function loan(h) {
+    const paid = emiPaid(h), left = h.years - paid, at = left && emiDate(h, paid);
+    const pair = (a, x, b, y) => `<p class="pair"><span>${a}<b>${x}</b></span><span>${b}<b>${y}</b></span></p>`;
+    return `<div class="card"><p>${esc(h.name)}: loan EMI</p><h2>${esc(money(h.premium))} a month</h2>`
+      + `<p>${left ? `next on ${longDay(at)}, ${inDays(daysTo(at))}` : 'All EMIs are paid.'}</p>`
+      + `<div class="bar"><i style="width:${(paid / h.years * 100).toFixed(1)}%"></i></div>`
+      + pair('Months paid', `${paid} of ${h.years}`, 'Months left', left)
+      + pair('Paid so far', esc(money(paid * h.premium)), 'EMIs still to pay', esc(money(left * h.premium)))
+      + `<button class="link" data-edit="${esc(h.id)}">Edit loan</button></div>`;
+  }
   const changed = () => document.dispatchEvent(new Event('savings'));
-  function renderLic() { $('liclist').innerHTML = policies().map(policy).join('') || '<div class="card"><p>Add your policy to see when the next premium is due.</p></div>'; changed(); }
+  function renderLic() { $('liclist').innerHTML = [...policies().map(policy), ...loans().filter(h => h.start).map(loan)].join('') || '<div class="card"><p>Add your LIC policy or a loan to see what is due next.</p></div>'; changed(); }
   // What the Home screen shows: the savings total and the premium that falls due first
   function summary() {
-    const l = items(), today = new Date(); today.setHours(12, 0, 0, 0);
-    const next = policies().filter(h => h.start && h.premium && (h.paid || 0) < h.years).map(h => ({ premium: h.premium, at: due(h), days: Math.round((due(h) - today) / 864e5) })).sort((a, b) => a.at - b.at)[0];
-    // An FD is expected to be worth its maturity amount; anything else is shown at its value now
-    const expected = h => h.type !== 'fd' ? worth(h) : payoutTotal(h) || h.mat || (h.maturity && estimate(h, h.maturity + 'T12:00')) || worth(h);
+    const l = items();
+    const next = [...policies().filter(h => h.start && h.premium && (h.paid || 0) < h.years).map(h => ({ label: 'Next LIC premium', premium: h.premium, at: due(h) })),
+      ...loans().filter(h => h.start && emiPaid(h) < h.years).map(h => ({ label: 'Next EMI: ' + h.name, premium: h.premium, at: emiDate(h, emiPaid(h)) }))]
+      .map(n => ({ ...n, days: daysTo(n.at) })).sort((a, b) => a.at - b.at)[0];
     const kinds = Object.entries(TYPES).map(([type, name]) => { const g = l.filter(h => h.type === type); return g.length && { type, name, invested: sum(g, h => h.invested), value: sum(g, expected) }; }).filter(Boolean);
-    return { count: l.length, total: sum(l, worth), invested: sum(l, h => h.invested), kinds, next, policies: policies().length };
+    return { count: l.length, total: sum(l, worth), invested: sum(l, h => h.invested), kinds, next, policies: policies().length + loans().length };
   }
   function toast(msg, undo) {
     clearTimeout(timer); const el = $('toast'); el.textContent = msg; el.hidden = false;
@@ -270,17 +314,22 @@ const Savings = (() => {
   }
   function fields() {
     const t = $('sk').value;
-    $('sfd').hidden = $('sfd2').hidden = $('sfd3').hidden = $('sfdn').hidden = t !== 'fd'; $('sqw').hidden = t === 'fd' || t === 'other' || t === 'lic';
+    $('sfd').hidden = $('sfd2').hidden = $('sfd3').hidden = $('sfdn').hidden = t !== 'fd'; $('sqw').hidden = t === 'fd' || t === 'other' || t === 'lic' || t === 'emi';
     const lic = t === 'lic';
     $('skw').hidden = $('srw').hidden = $('svw').hidden = lic; $('slic').hidden = $('slic2').hidden = !lic; if (lic) $('sfd').hidden = $('sfd2').hidden = false;
     $('snl').textContent = lic ? 'Policy name' : 'Name (bank or company)'; $('sil').textContent = lic ? 'Paid so far' : 'Amount put in';
     $('sbl').textContent = lic ? 'First premium date' : 'Start date'; $('sal').textContent = lic ? 'Expected at maturity' : 'Maturity amount';
+    // A loan needs only its name, monthly amount, first date and number of months
+    const emi = t === 'emi';
+    $('sia').hidden = emi; $('si').required = !emi; $('slp').parentNode.firstChild.textContent = emi ? 'Monthly EMI' : 'Yearly premium'; $('sly').parentNode.firstChild.textContent = emi ? 'Number of months' : 'Years you pay';
+    if (emi) { $('skw').hidden = $('srw').hidden = $('svw').hidden = $('slic2').hidden = true; $('slic').hidden = $('sfd2').hidden = false; $('sfd').hidden = true; $('snl').textContent = 'Loan name'; $('sbl').textContent = 'First EMI date'; }
+    $('sal').parentNode.hidden = emi;
     $('sxw').hidden = t !== 'stock';
     $('sql').textContent = t === 'gold' ? 'Grams (optional)' : 'Units or shares (optional)';
   }
   function open(h, kind) {
     if (demo) return toast('Sign in to add your own savings');
-    editing = h; const type = h?.type || kind || 'fd'; $('sdt').textContent = (h ? 'Edit ' : 'Add ') + (type === 'lic' ? 'policy' : 'saving');
+    editing = h; const type = h?.type || kind || 'fd'; $('sdt').textContent = (h ? 'Edit ' : 'Add ') + (type === 'lic' ? 'policy' : type === 'emi' ? 'loan' : 'saving');
     $('sk').value = type; $('slp').value = h?.premium || ''; $('sly').value = h?.years || ''; $('sld').value = h?.paid || ''; $('slc').value = h?.cover || ''; $('sn').value = h?.name || ''; $('si').value = h?.invested || ''; $('sv').value = h?.value || '';
     $('sr').value = h?.rate || ''; $('sm').value = h?.maturity || ''; $('sb').value = h?.start || ''; $('sa').value = h?.mat || ''; $('so').value = h?.monthly || ''; $('sq').value = h?.qty || ''; $('sx').value = h?.sym || '';
     $('sdel').hidden = !h; $('se').hidden = true; fields(); $('sdlg').showModal();
@@ -317,7 +366,7 @@ const Savings = (() => {
   }
   function clean(h) {
     const n = v => Number.isFinite(v) && v > 0 ? v : 0, d = v => /^\d{4}-\d\d-\d\d$/.test(v) ? v : '';
-    if (!h || !(Object.hasOwn(TYPES, h.type) || h.type === 'lic' && h.premium > 0 && h.years > 0 && h.years <= 100) || !/^[\w-]{1,40}$/.test(h.id) || !String(h.name || '').trim() || !n(h.invested)) return null;
+    if (!h || !(Object.hasOwn(TYPES, h.type) || h.type === 'lic' && h.premium > 0 && h.years > 0 && h.years <= 100 || h.type === 'emi' && h.premium > 0 && h.years > 0 && h.years <= 480) || !/^[\w-]{1,40}$/.test(h.id) || !String(h.name || '').trim() || !n(h.invested)) return null;
     return { id: h.id, type: h.type, name: String(h.name).trim().slice(0, 48), invested: h.invested, value: n(h.value), rate: n(h.rate), qty: n(h.qty), maturity: d(h.maturity), start: d(h.start), mat: n(h.mat), monthly: n(h.monthly), premium: n(h.premium), years: n(h.years), paid: n(h.paid), cover: n(h.cover), sym: SYM.test(h.sym) ? h.sym : '' };
   }
   function offer() {
@@ -326,11 +375,11 @@ const Savings = (() => {
     section('savings');
     try { offered = JSON.parse(atob(text.replace(/-/g, '+').replace(/_/g, '/'))).map(clean).filter(Boolean); } catch { offered = []; }
     if (!offered.length) { done(); return toast('That link could not be read'); }
-    const have = new Set([...items(), ...policies()].map(h => h.id));
-    if (offered.every(h => h.type === 'lic')) section('lic');
+    const have = new Set([...items(), ...policies(), ...loans()].map(h => h.id));
+    if (offered.every(h => h.type === 'lic' || h.type === 'emi')) section('lic');
     offered = offered.filter(h => !have.has(h.id));
     if (!offered.length) { done(); return toast('These are already added'); }
-    $('ilist').innerHTML = offered.map(h => h.type === 'lic' ? `<li><b>${esc(h.name)}</b>, ${esc(money(h.premium))} a year<br><small>${h.paid} of ${h.years} years paid, ${esc(money(h.invested))} so far.</small></li>` : `<li><b>${esc(h.name)}</b>, ${esc(money(worth(h)))}<br><small>Put in ${esc(money(h.invested))}. ${esc(detail(h))}</small></li>`).join('');
+    $('ilist').innerHTML = offered.map(h => h.type === 'emi' ? `<li><b>${esc(h.name)}</b>, ${esc(money(h.premium))} a month for ${h.years} months</li>` : h.type === 'lic' ? `<li><b>${esc(h.name)}</b>, ${esc(money(h.premium))} a year<br><small>${h.paid} of ${h.years} years paid, ${esc(money(h.invested))} so far.</small></li>` : `<li><b>${esc(h.name)}</b>, ${esc(money(worth(h)))}<br><small>Put in ${esc(money(h.invested))}. ${esc(detail(h))}</small></li>`).join('');
     if (!$('idlg').open) $('idlg').showModal();
   }
   function done() { try { sessionStorage.removeItem(PENDING); } catch {} if ($('idlg').open) $('idlg').close(); }
@@ -344,9 +393,11 @@ const Savings = (() => {
 
   $('schart').onclick = e => { const m = e.target.dataset?.month; if (m) { chosen = m; lines(items()); } };
   $('licadd').onclick = () => open(null, 'lic');
+  $('emiadd').onclick = () => open(null, 'emi');
+  $('sgraphs').onclick = () => { graphs = !graphs; lines(items()); };
   $('liclist').onclick = e => {
     const d = e.target.closest('button')?.dataset; if (!d) return;
-    const h = policies().find(x => x.id === (d.paid || d.edit)); if (!h) return;
+    const h = [...policies(), ...loans()].find(x => x.id === (d.paid || d.edit)); if (!h) return;
     if (d.edit) return open(h);
     if (demo) return toast('Sign in to add your own policy');
     try { const undo = put(h.id, { ...h, paid: (h.paid || 0) + 1, invested: Math.round((h.invested + h.premium) * 100) / 100 }); renderLic(); toast('Marked as paid', undo); } catch { toast("Couldn't save in this browser"); }
@@ -358,11 +409,12 @@ const Savings = (() => {
   document.querySelector('.sec').onclick = e => { const b = e.target.closest('button'); if (b) section(b.dataset.sec); };
   $('sf').onsubmit = e => {
     e.preventDefault();
-    const type = $('sk').value, lic = type === 'lic', dated = type === 'fd' || lic, invested = num('si'), value = lic ? 0 : num('sv'), rate = type === 'fd' ? num('sr') : 0, qty = dated || type === 'other' ? 0 : num('sq'), mat = dated ? num('sa') : 0, premium = lic ? num('slp') : 0, years = lic ? num('sly') : 0, paid = lic ? num('sld') : 0, cover = lic ? num('slc') : 0, monthly = type === 'fd' ? num('so') : 0;
+    const type = $('sk').value, lic = type === 'lic', emi = type === 'emi', dated = type === 'fd' || lic, invested = emi ? num('slp') : num('si'), value = lic || emi ? 0 : num('sv'), rate = type === 'fd' ? num('sr') : 0, qty = dated || emi || type === 'other' ? 0 : num('sq'), mat = dated ? num('sa') : 0, premium = lic || emi ? num('slp') : 0, years = lic || emi ? num('sly') : 0, paid = lic ? num('sld') : 0, cover = lic ? num('slc') : 0, monthly = type === 'fd' ? num('so') : 0;
+    if (emi && !(premium > 0 && Number.isInteger(years) && years > 0 && years <= 480 && $('sb').value)) return fail('Enter the monthly EMI, the number of months and the first EMI date.');
     if (!(invested > 0)) return fail(lic ? 'Enter what you have paid so far.' : 'Enter the amount you put in.');
     if (lic && !(premium > 0 && years > 0 && years <= 100 && $('sb').value)) return fail('Enter the yearly premium, the years you pay and the first premium date.');
     if ([value, rate, qty, mat, monthly, premium, years, paid, cover].some(Number.isNaN)) return fail('Use numbers only, for example 25000 or 7.1.');
-    const h = { id: editing?.id || 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type, name: $('sn').value.trim(), invested, value, rate, qty, maturity: dated ? $('sm').value : '', start: dated ? $('sb').value : '', mat, monthly, premium, years, paid, cover, sym: type === 'stock' ? $('sx').value.trim().toUpperCase() : '' };
+    const h = { id: editing?.id || 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), type, name: $('sn').value.trim(), invested, value, rate, qty, maturity: dated ? $('sm').value : '', start: dated || emi ? $('sb').value : '', mat, monthly, premium, years, paid, cover, sym: type === 'stock' ? $('sx').value.trim().toUpperCase() : '' };
     if (h.sym && !SYM.test(h.sym)) return fail('Enter the share symbol as your broker shows it, for example INFY.');
     if (!h.name) return fail('Enter a name.');
     try { const undo = put(h.id, h); $('sdlg').close(); render(); renderLic(); toast('Saved', undo); } catch { fail("Couldn't save in this browser."); }

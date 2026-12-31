@@ -102,7 +102,7 @@ function home() {
   $('home').innerHTML = `<div class="duo"><button class="tile spent" data-go="money" data-dir="out"><small>Spent in ${name}</small><span class="num">${of('out')}</span></button>`
     + `<button class="tile got" data-go="money" data-dir="in"><small>Received in ${name}</small><span class="num">${of('in')}</span></button></div>`
     + `<button class="tile" data-go="savings"><small>Total savings</small><span class="num">${s.count ? rs(s.total) : 'Add your savings'}</span>${gain ? `<small class="${gain > 0 ? 'up' : 'down'}">${gain > 0 ? 'Up' : 'Down'} ${rs(Math.abs(gain))}</small>` : ''}${kinds}</button>`
-    + `<button class="tile" data-go="lic"><small>Next LIC premium</small><span class="num">${n ? rs(n.premium) : s.policies ? 'All paid' : 'Add your policy'}</span>${n ? `<small>Due ${n.at.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, ${when}</small>` : ''}</button>`;
+    + `<button class="tile" data-go="lic"><small>${esc(n ? n.label : 'Next payment')}</small><span class="num">${n ? rs(n.premium) : s.policies ? 'All paid' : 'Add LIC or a loan'}</span>${n ? `<small>Due ${n.at.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, ${when}</small>` : ''}</button>`;
 }
 document.addEventListener('savings', home);
 // The month strip can only be scrolled to this month once Money is on screen
