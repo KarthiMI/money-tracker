@@ -89,10 +89,11 @@ function home() {
   const s = Savings.summary(), now = mk(Date.now()), cur = S.cur || 'INR', whole = n => esc(fmt(n, cur, true)), rs = n => esc(fmt(n, 'INR', true));
   const month = rows().filter(t => t.cur === cur && mk(t.date) === now), of = dir => whole(sum(month.filter(t => t.dir === dir))), name = mname(now, { month: 'long' });
   const gain = Math.round(s.total - s.invested), n = s.next;
+  const kinds = s.kinds.map(k => `<span class="kind"><b><i class="${k.type}"></i>${k.name}</b><span><small>Put in</small>${rs(k.invested)}</span><span><small>${k.type === 'fd' ? 'Expected at maturity' : 'Worth now'}</small>${rs(k.value)}</span></span>`).join('');
   const when = n && (n.days > 1 ? `in ${n.days} days` : n.days === 1 ? 'tomorrow' : n.days === 0 ? 'today' : `${-n.days} days overdue`);
   $('home').innerHTML = `<div class="duo"><button class="tile spent" data-go="money" data-dir="out"><small>Spent in ${name}</small><span class="num">${of('out')}</span></button>`
     + `<button class="tile got" data-go="money" data-dir="in"><small>Received in ${name}</small><span class="num">${of('in')}</span></button></div>`
-    + `<button class="tile" data-go="savings"><small>Total savings</small><span class="num">${s.count ? rs(s.total) : 'Add your savings'}</span>${gain ? `<small class="${gain > 0 ? 'up' : 'down'}">${gain > 0 ? 'Up' : 'Down'} ${rs(Math.abs(gain))}</small>` : ''}</button>`
+    + `<button class="tile" data-go="savings"><small>Total savings</small><span class="num">${s.count ? rs(s.total) : 'Add your savings'}</span>${gain ? `<small class="${gain > 0 ? 'up' : 'down'}">${gain > 0 ? 'Up' : 'Down'} ${rs(Math.abs(gain))}</small>` : ''}${kinds}</button>`
     + `<button class="tile" data-go="lic"><small>Next LIC premium</small><span class="num">${n ? rs(n.premium) : s.policies ? 'All paid' : 'Add your policy'}</span>${n ? `<small>Due ${n.at.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, ${when}</small>` : ''}</button>`;
 }
 document.addEventListener('savings', home);

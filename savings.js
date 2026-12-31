@@ -206,7 +206,10 @@ const Savings = (() => {
   function summary() {
     const l = items(), today = new Date(); today.setHours(12, 0, 0, 0);
     const next = policies().filter(h => h.start && h.premium && (h.paid || 0) < h.years).map(h => ({ premium: h.premium, at: due(h), days: Math.round((due(h) - today) / 864e5) })).sort((a, b) => a.at - b.at)[0];
-    return { count: l.length, total: sum(l, worth), invested: sum(l, h => h.invested), next, policies: policies().length };
+    // An FD is expected to be worth its maturity amount; anything else is shown at its value now
+    const expected = h => h.type !== 'fd' ? worth(h) : payoutTotal(h) || h.mat || (h.maturity && estimate(h, h.maturity + 'T12:00')) || worth(h);
+    const kinds = Object.entries(TYPES).map(([type, name]) => { const g = l.filter(h => h.type === type); return g.length && { type, name, invested: sum(g, h => h.invested), value: sum(g, expected) }; }).filter(Boolean);
+    return { count: l.length, total: sum(l, worth), invested: sum(l, h => h.invested), kinds, next, policies: policies().length };
   }
   function toast(msg, undo) {
     clearTimeout(timer); const el = $('toast'); el.textContent = msg; el.hidden = false;
