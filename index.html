@@ -66,6 +66,8 @@ sup{font-size:.56em;vertical-align:baseline;position:relative;top:-.5em;font-wei
 .btn.ico,header #out.ico{width:44px;padding:0;display:flex;align-items:center;justify-content:center;flex:none}.ico svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#eye .off{display:none}#eye[aria-pressed=true] .off{display:block}
 .raw{padding:0 16px 14px;background:var(--bg)}.raw dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:4px 0 10px;font-size:14px}.raw dt{color:var(--dim)}.raw dd{margin:0;overflow-wrap:anywhere}
 .raw pre{margin:0;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:8px;font:14px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}
+#snext a{display:inline-block;margin-top:8px}
+.cmp{padding:4px 16px 12px;border-top:1px solid var(--line)}.cmpbtn{display:block;width:calc(100% - 32px);margin:12px 16px}.cmp .row{padding:10px 0;border-bottom:1px solid var(--line)}.cmp .row>p{display:flex;justify-content:space-between;gap:12px;margin:0 0 6px;font-weight:600}.cmp .line{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;font-size:13px;color:var(--dim)}.cmp .line i{display:block;height:8px;border-radius:4px;background:var(--out);min-width:2px}.cmp .line.was i{background:var(--line)}.cmp small{display:block;color:var(--dim);padding-top:8px}.cmp .more{color:light-dark(#a4361f,#ff9d85)}.cmp .less{color:var(--outink)}
 .hold>span:last-child small{display:block}.hold small.up{color:var(--outink)}.hold small.down{color:light-dark(#a4361f,#ff9d85)}
 .sec{position:fixed;left:0;right:0;bottom:0;max-width:none;display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:5}
 .sec button{flex:1 1 0;max-width:140px;min-height:56px;padding:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:600;color:var(--dim);white-space:nowrap}
@@ -170,6 +172,7 @@ body[data-view=login] .login{display:block}body:not([data-view=app]) :is(header,
 <p id="sfdn" style="margin:0;font-size:14px;color:var(--dim)">With an interest rate and start date, the value now is worked out for you.</p>
 <label id="sxw">Share symbol, for daily price updates (optional)<input id="sx" maxlength="20" autocapitalize="characters" autocomplete="off"></label>
 <label id="sqw"><span id="sql"></span><input id="sq" inputmode="decimal"></label>
+<a id="srem" target="_blank" rel="noopener" hidden>Remind me a week before it matures</a>
 <p id="se" role="alert" style="margin:0" hidden></p>
 <div class="act"><button class="btn main">Save</button><button type="button" class="btn" id="sdel">Delete</button><button type="button" class="btn" id="sq0">Cancel</button></div></form></dialog>
 <dialog id="idlg" aria-labelledby="it"><h2 id="it">Add to your savings?</h2><ul id="ilist" style="padding-left:18px"></ul>
@@ -187,6 +190,6 @@ body[data-view=login] .login{display:block}body:not([data-view=app]) :is(header,
 <script src="config.js?v=3aeeab81"></script>
 <script src="gmail.js?v=52562714"></script>
 <script src="parse.js?v=dba3e4c5"></script>
-<script src="savings.js?v=cade1e61"></script>
-<script src="app.js?v=5d672323"></script>
+<script src="savings.js?v=5e89a9e3"></script>
+<script src="app.js?v=a2d1ea5a"></script>
 </body></html>

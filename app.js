@@ -134,12 +134,30 @@ async function showRaw(id) {
 }
 const chunk = (l, key, full) => { const n = limit[key] || 100; return l.slice(0, n).map(t => tx(t, full)).join('') + (l.length > n ? `<button class="tx" data-more="${esc(key)}"><span>Show more</span></button>` : ''); };
 
+// This month's spending beside the month before, category by category
+function compare(list) {
+  const [y, m] = S.month.split('-').map(Number), prior = mk(new Date(y, m - 2, 1, 12));
+  const short = k => mname(k, { month: 'short' }), long = k => mname(k, { month: 'long' });
+  const by = k => { const o = {}; for (const t of list) if (mk(t.date) === k) { const c = CATS.out[t.cat] ? t.cat : ''; o[c] = (o[c] || 0) + t.amount; } return o; };
+  const now = by(S.month), was = by(prior), total = o => Object.values(o).reduce((a, b) => a + b, 0);
+  const cats = [...new Set([...Object.keys(now), ...Object.keys(was)])].sort((a, b) => Math.max(now[b] || 0, was[b] || 0) - Math.max(now[a] || 0, was[a] || 0));
+  const max = Math.max(1, ...cats.flatMap(c => [now[c] || 0, was[c] || 0]));
+  const change = (a, b) => { const d = Math.round((a - b) * 100) / 100; return d ? `<span class="${d > 0 ? 'more' : 'less'}">${d > 0 ? '▲' : '▼'} ${esc(fmt(Math.abs(d), S.cur, true))} ${d > 0 ? 'more' : 'less'}</span>` : '<span>Same</span>'; };
+  const line = (k, v, old) => `<div class="line${old ? ' was' : ''}"><span>${short(k)}</span><span><i style="width:${(v / max * 100).toFixed(1)}%"></i></span><span>${esc(fmt(v, S.cur, true))}</span></div>`;
+  if (!cats.length) return `<p class="empty">Nothing spent in ${long(S.month)} or ${long(prior)}.</p>`;
+  return `<div class="cmp"><div class="row"><p><span>All spending</span>${change(total(now), total(was))}</p></div>`
+    + cats.map(c => `<div class="row"><p><span>${esc(CATS.out[c] || 'No category')}</span>${change(now[c] || 0, was[c] || 0)}</p>${line(S.month, now[c] || 0)}${line(prior, was[c] || 0, true)}</div>`).join('')
+    + (S.month === mk(Date.now()) ? `<small>${long(S.month)} is still running, so it is compared with all of ${long(prior)}.</small>` : '') + '</div>';
+}
 function panel(dir, list, months) {
   const name = dir === 'out' ? 'Debited' : 'Credited';
   const totals = {}; for (const t of list) { const k = mk(t.date); totals[k] = (totals[k] || 0) + t.amount; }
   const cur = list.filter(t => mk(t.date) === S.month), total = sum(cur), max = Math.max(1, ...months.map(k => totals[k] || 0));
   let body = '';
-  if (S.q) {
+  const [yy, mm] = S.month.split('-').map(Number), priorName = mname(mk(new Date(yy, mm - 2, 1, 12)), { month: 'long' });
+  const toggle = dir === 'out' && !S.q ? `<button class="btn cmpbtn" data-compare="1" data-k="cmp" aria-expanded="${!!S.compare}">${S.compare ? 'Back to the list' : 'Compare with ' + priorName}</button>` : '';
+  if (toggle && S.compare) body = compare(list);
+  else if (S.q) {
     const q = S.q.toLowerCase(), hit = list.filter(t => (t.payee + ' ' + t.amount + ' ' + (CATS[dir][t.cat] || '')).toLowerCase().includes(q));
     body = `<p class="rev">${plural(hit.length, 'match').replace('matchs', 'matches')} in all months, ${esc(fmt(sum(hit), S.cur))}</p>` + chunk(hit, dir + 'q', true);
   } else if (!cur.length) body = `<p class="empty">Nothing ${name.toLowerCase()} in ${mname(S.month, { month: 'long' })}.</p>`;
@@ -152,7 +170,7 @@ function panel(dir, list, months) {
       return `<button class="cat" style="--w:${p.toFixed(1)}%" data-cat="${key}" data-k="c${key}" aria-expanded="${!!o}">${badge(dir, who ? '' : c, who ? l[0].payee : '')}<span><b>${esc(who ? l[0].payee : CATS[dir][c] || 'No category')}</b><small>${who ? (dir === 'out' ? 'Paid to, ' : 'Received from, ') : ''}${plural(l.length, 'transaction')}</small></span><span><b>${rich(sum(l), S.cur)}</b><small>${p.toFixed(1)}%</small></span></button>` + (o ? chunk(l, key) : '');
     }).join('');
   }
-  return `<section class="p ${dir}"><div class="top"><h2>${name}</h2><div class="big">${rich(total, S.cur)}</div><p>${mname(S.month, { month: 'long', year: 'numeric' })}</p></div><div class="bars">${months.map(k => `<button data-month="${k}" data-k="m${dir}${k}" aria-pressed="${k === S.month}" aria-label="${mname(k, { month: 'long', year: 'numeric' })}, ${esc(fmt(totals[k] || 0, S.cur))}"><i><b style="height:${(totals[k] ? Math.max(2, totals[k] / max * 100) : 0).toFixed(1)}%"></b></i><span>${mname(k, { month: 'short' })}</span></button>`).join('')}</div>${body}</section>`;
+  return `<section class="p ${dir}"><div class="top"><h2>${name}</h2><div class="big">${rich(total, S.cur)}</div><p>${mname(S.month, { month: 'long', year: 'numeric' })}</p></div><div class="bars">${months.map(k => `<button data-month="${k}" data-k="m${dir}${k}" aria-pressed="${k === S.month}" aria-label="${mname(k, { month: 'long', year: 'numeric' })}, ${esc(fmt(totals[k] || 0, S.cur))}"><i><b style="height:${(totals[k] ? Math.max(2, totals[k] / max * 100) : 0).toFixed(1)}%"></b></i><span>${mname(k, { month: 'short' })}</span></button>`).join('')}</div>${toggle}${body}</section>`;
 }
 
 function note() {
@@ -319,6 +337,7 @@ $('fx').onclick = async () => {
 $('panels').onclick = e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.month) S.month = d.month;
+  else if (d.compare) S.compare = !S.compare;
   else if (d.cat) S.open[d.cat] = !S.open[d.cat];
   else if (d.open) S.open[d.open] = true;
   else if (d.more) limit[d.more] = (limit[d.more] || 100) + 200;

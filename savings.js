@@ -167,7 +167,7 @@ const Savings = (() => {
   function nextFd(l) {
     const h = l.filter(h => h.type === 'fd' && h.maturity && daysTo(new Date(h.maturity + 'T12:00')) >= 0).sort((a, b) => a.maturity < b.maturity ? -1 : 1)[0];
     $('snext').hidden = !h; if (!h) return;
-    $('snext').innerHTML = `<small>Next FD maturing</small><span class="pairline"><b>${esc(h.name)}</b><b>${esc(money(expected(h)))}</b></span><small>${day(h.maturity)}, ${inDays(daysTo(new Date(h.maturity + 'T12:00')))}</small>`;
+    $('snext').innerHTML = `<small>Next FD maturing</small><span class="pairline"><b>${esc(h.name)}</b><b>${esc(money(expected(h)))}</b></span><small>${day(h.maturity)}, ${inDays(daysTo(new Date(h.maturity + 'T12:00')))}</small>` + (fdReminder(h) ? link(fdReminder(h), 'Remind me a week before') : '');
   }
   // Each share's gain since buying, and its change on the latest trading day
   function stockSide(h) {
@@ -196,11 +196,30 @@ const Savings = (() => {
   // The premium after the ones marked paid falls due that many years after the first one
   const due = h => { const [y, m, d] = h.start.split('-').map(Number); return new Date(y + (h.paid || 0), m - 1, d, 12); };
   const longDay = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-  // Opens Google Calendar with a yearly reminder filled in; nothing is added until you save it there
-  function reminder(h) {
+  // ---- Reminders ----
+  // Each link opens Google Calendar with the alert filled in, a few days before the money is due.
+  // Nothing is added until you save it there, and your phone's calendar does the alerting.
+  function calendar(text, at, recur) {
     const stamp = d => d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
-    const at = due(h), next = new Date(at); next.setDate(next.getDate() + 1);
-    return 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: 'Pay LIC premium ' + plain(h.premium), dates: stamp(at) + '/' + stamp(next), recur: 'RRULE:FREQ=YEARLY;COUNT=' + (h.years - (h.paid || 0)) });
+    const q = new URLSearchParams({ action: 'TEMPLATE', text, dates: `${stamp(at)}T090000/${stamp(at)}T093000`, ctz: 'Asia/Kolkata' });
+    if (recur) q.set('recur', 'RRULE:' + recur);
+    return 'https://calendar.google.com/calendar/render?' + q;
+  }
+  const before = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - n, 12);
+  const link = (url, label) => `<a href="${esc(url)}" target="_blank" rel="noopener">${label}</a>`;
+  const reminder = h => calendar(`Pay LIC premium ${plain(h.premium)} by ${longDay(due(h))}`, before(due(h), 3), 'FREQ=YEARLY;COUNT=' + (h.years - (h.paid || 0)));
+  // A monthly repeat: a due date on the 1st to 3rd is counted back from the end of the month before
+  function emiReminder(h) {
+    let k = emiPaid(h); while (k < h.years && before(emiDate(h, k), 3) < noon()) k++;
+    if (k >= h.years) return '';
+    const d = +h.start.slice(8), each = d <= 3 ? d - 4 : d - 3;
+    return calendar(`${h.name} EMI ${plain(h.premium)} due on the ${d}${d % 10 === 1 && d !== 11 ? 'st' : d % 10 === 2 && d !== 12 ? 'nd' : d % 10 === 3 && d !== 13 ? 'rd' : 'th'}`, before(emiDate(h, k), 3), `FREQ=MONTHLY;BYMONTHDAY=${each};COUNT=${h.years - k}`);
+  }
+  function fdReminder(h) {
+    if (h?.type !== 'fd' || !h.maturity) return '';
+    const end = new Date(h.maturity + 'T12:00'); if (end <= noon()) return '';
+    const early = before(end, 7), tomorrow = before(noon(), -1);
+    return calendar(`FD matures on ${longDay(end)}: ${h.name}, ${plain(expected(h))}`, early > tomorrow ? early : tomorrow);
   }
   function policy(h) {
     const left = Math.max(0, h.years - (h.paid || 0)), at = left && h.start && due(h);
@@ -211,7 +230,7 @@ const Savings = (() => {
       : `<div class="card due${days < 0 ? ' late' : ''}"><p>${esc(h.name)}: next premium</p><div class="big">${esc(money(h.premium))}</div>`
         + (at ? `<p>due ${longDay(at)}, ${when}</p>` : '<p>Add the first premium date to see when it is due.</p>')
         + (at && days <= 45 ? `<button class="btn main" data-paid="${esc(h.id)}">I paid this premium</button>` : '')
-        + (at && days >= 0 ? `<a href="${esc(reminder(h))}" target="_blank" rel="noopener">Add a yearly reminder to your calendar</a>` : '') + '</div>';
+        + (at && days > 3 ? link(reminder(h), 'Add a yearly reminder to your calendar') : '') + '</div>';
     const boxes = Array.from({ length: Math.min(h.years, 100) }, (_, i) => `<i${i < h.paid ? ' class="done"' : i === (h.paid || 0) ? ' class="next"' : ''}></i>`).join('');
     const pair = (a, x, b, y) => `<p class="pair"><span>${a}<b>${x}</b></span><span>${b}<b>${y}</b></span></p>`;
     // What to keep aside each month so the premium is ready on its date
@@ -247,6 +266,7 @@ const Savings = (() => {
       + `<div class="bar"><i style="width:${(paid / h.years * 100).toFixed(1)}%"></i></div>`
       + pair('Months paid', `${paid} of ${h.years}`, 'Months left', left)
       + pair('Paid so far', esc(money(paid * h.premium)), 'EMIs still to pay', esc(money(left * h.premium)))
+      + (left && emiReminder(h) ? `<p>${link(emiReminder(h), 'Add a monthly reminder to your calendar')}</p>` : '')
       + `<button class="link" data-edit="${esc(h.id)}">Edit loan</button></div>`;
   }
   const changed = () => document.dispatchEvent(new Event('savings'));
@@ -332,7 +352,8 @@ const Savings = (() => {
     editing = h; const type = h?.type || kind || 'fd'; $('sdt').textContent = (h ? 'Edit ' : 'Add ') + (type === 'lic' ? 'policy' : type === 'emi' ? 'loan' : 'saving');
     $('sk').value = type; $('slp').value = h?.premium || ''; $('sly').value = h?.years || ''; $('sld').value = h?.paid || ''; $('slc').value = h?.cover || ''; $('sn').value = h?.name || ''; $('si').value = h?.invested || ''; $('sv').value = h?.value || '';
     $('sr').value = h?.rate || ''; $('sm').value = h?.maturity || ''; $('sb').value = h?.start || ''; $('sa').value = h?.mat || ''; $('so').value = h?.monthly || ''; $('sq').value = h?.qty || ''; $('sx').value = h?.sym || '';
-    $('sdel').hidden = !h; $('se').hidden = true; fields(); $('sdlg').showModal();
+    $('sdel').hidden = !h; $('se').hidden = true;
+    const alert = fdReminder(h); $('srem').hidden = !alert; if (alert) $('srem').href = alert; else $('srem').removeAttribute('href'); fields(); $('sdlg').showModal();
   }
   const fail = m => { $('se').textContent = m; $('se').hidden = false; };
   const num = id => { const v = $(id).value.replace(/[,\s₹]/g, ''); return v === '' ? 0 : /^\d+(\.\d+)?$/.test(v) ? +v : NaN; };
