@@ -55,13 +55,15 @@ sup{font-size:.56em;vertical-align:baseline;position:relative;top:-.5em;font-wei
 .bars [aria-pressed=true] b{background:var(--ink)}.bars [aria-pressed=true] span{font-weight:700}
 .rev{margin:0;padding:12px 16px;background:var(--bg);border-block:1px solid var(--line)}
 .rev button{color:var(--ci);font-weight:600;padding:0}
-.cat{position:relative;display:grid;grid-template-columns:28px 1fr auto;gap:12px;align-items:center;width:100%;text-align:left;padding:11px 16px;border-top:1px solid var(--line);isolation:isolate}
+.cat{position:relative;display:grid;grid-template-columns:36px 1fr auto;gap:12px;align-items:center;width:100%;text-align:left;padding:11px 16px;border-top:1px solid var(--line);isolation:isolate}
 .cat::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);background:var(--cb);border-radius:0 6px 6px 0;z-index:-1}
-.cat svg{width:26px;height:26px;fill:none;stroke:var(--ci);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .cat b,.tx b{display:block;font-weight:600;overflow-wrap:anywhere}.cat small,.tx small{color:var(--dim);font-size:14px}
 .cat>span:last-child,.tx>span:last-child{text-align:right;white-space:nowrap}
-.tx{display:grid;grid-template-columns:1fr auto;gap:12px;width:100%;text-align:left;padding:9px 16px 9px 56px;border-top:1px solid var(--line);background:var(--bg)}
-.msg{display:block;width:100%;text-align:left;padding:0 16px 0 56px;background:var(--bg);color:var(--outink);font-weight:600;font-size:14px}.in .msg{color:var(--inink)}
+.tx{display:grid;grid-template-columns:36px 1fr auto;align-items:center;gap:12px;width:100%;text-align:left;padding:9px 16px;border-top:1px solid var(--line);background:var(--bg)}
+.msg{display:block;width:100%;text-align:left;padding:0 16px 0 64px;background:var(--bg);color:var(--outink);font-weight:600;font-size:14px}.in .msg{color:var(--inink)}
+.badge{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;color:#fff;font-weight:700;font-size:16px}.badge svg{width:21px;height:21px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tx[data-more]>span{grid-column:1/-1}
+.btn.ico,header #out.ico{width:44px;padding:0;display:flex;align-items:center;justify-content:center;flex:none}.ico svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#eye .off{display:none}#eye[aria-pressed=true] .off{display:block}
 .raw{padding:0 16px 14px;background:var(--bg)}.raw dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:4px 0 10px;font-size:14px}.raw dt{color:var(--dim)}.raw dd{margin:0;overflow-wrap:anywhere}
 .raw pre{margin:0;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:8px;font:14px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}
 .sec{position:fixed;left:0;right:0;bottom:0;max-width:none;display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:5}
@@ -114,7 +116,7 @@ body[data-view=login] .login{display:block}body:not([data-view=app]) :is(header,
 .login>div{background:var(--card);border-radius:14px;padding:30px 24px;display:grid;gap:14px}.login p{margin:0;color:var(--dim)}.login h1{font-size:32px;line-height:1.1}
 .pic{display:flex;gap:8px;align-items:flex-end;height:110px;border-bottom:2px solid var(--line)}.pic i{flex:1;border-radius:5px 5px 0 0;background:var(--out)}.pic i:nth-child(even){background:var(--in)}
 .login .main{width:100%;min-height:50px}.login .main:disabled{opacity:.45;cursor:default}.login #lmsg{background:var(--warn);color:var(--ink);padding:12px;border-radius:8px}.login b{overflow-wrap:anywhere;color:var(--ink)}
-@media(max-width:480px){header .btn{padding:0 10px}header h1{font-size:19px}}
+@media(max-width:480px){header .w{gap:6px}header .btn{padding:0 10px}header h1{font-size:18px;white-space:nowrap}}
 </style></head><body>
 <div class="login"><div>
 <div class="pic" aria-hidden="true"><i style="height:46%"></i><i style="height:92%"></i><i style="height:60%"></i><i style="height:80%"></i><i style="height:38%"></i><i style="height:100%"></i></div>
@@ -125,7 +127,7 @@ body[data-view=login] .login{display:block}body:not([data-view=app]) :is(header,
 <button class="btn" id="demo">Look around with sample numbers</button>
 <p>Read-only. Your emails go from Google to this browser and nowhere else. Savings can sync through a private app folder in your Google Drive.</p>
 </div></div>
-<header><div class="w"><h1>Money tracker</h1><button class="btn" id="refresh">Refresh</button><button class="btn main" id="add">Add</button><button class="btn" id="out">Sign out</button></div></header>
+<header><div class="w"><h1>Money tracker</h1><button class="btn ico" id="eye" aria-pressed="false" aria-label="Hide amounts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z"/><path class="off" d="M4 4l16 16"/></svg></button><button class="btn ico" id="refresh" aria-label="Refresh" title="Refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 10-2.3 6.3M20 5v6h-6"/></svg></button><button class="btn main" id="add">Add</button><button class="btn" id="out">Sign out</button></div></header>
 <nav class="w sec" aria-label="Section"><button data-sec="home" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 9.5V20h5v-6h4v6h5V9.5"/></svg>Home</button><button data-sec="money" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v14M3.5 14.5L7 18l3.5-3.5M17 20V6M13.5 9.5L17 6l3.5 3.5"/></svg>Money</button><button data-sec="savings" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h14a2 2 0 012 2v9a2 2 0 01-2 2H6a2 2 0 01-2-2V7zM4 7V6a2 2 0 012-2h11v3M16 13.5h.01"/></svg>Savings</button><button data-sec="lic" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 7.7-8 9-4.8-1.3-8-4.500-8-9V6zM8.5 12l2.500 2.500 4.500-5"/></svg>EMIs &amp; LIC</button></nav>
 <div class="w" id="msgs">
 <div id="note"></div>
@@ -179,6 +181,6 @@ body[data-view=login] .login{display:block}body:not([data-view=app]) :is(header,
 <script src="config.js?v=3aeeab81"></script>
 <script src="gmail.js?v=52562714"></script>
 <script src="parse.js?v=dba3e4c5"></script>
-<script src="savings.js?v=ba919a5d"></script>
-<script src="app.js?v=2fdecbec"></script>
+<script src="savings.js?v=e0cc822e"></script>
+<script src="app.js?v=6a59c361"></script>
 </body></html>

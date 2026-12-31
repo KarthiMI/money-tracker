@@ -1,5 +1,9 @@
 // Savings: FDs, stocks and other holdings typed in by hand. Kept in this browser and, once allowed,
 // in the app's private folder in your own Google Drive so your devices match. Never in the code.
+// Hide amounts: every amount on screen is formatted through this check
+const amountsHidden = () => document.body.classList.contains('hide');
+const MASK = '₹••••';
+
 const Savings = (() => {
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
@@ -12,7 +16,8 @@ const Savings = (() => {
   ];
   const SECTION = 'mt-section', SYM = /^[A-Z0-9&-]{1,20}$/;
   let demo = false, editing = null, timer;
-  const money = n => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(n);
+  const plain = n => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(n);
+  const money = n => amountsHidden() ? MASK : plain(n);
   // Stored entries that cannot be read are left untouched, so saving never wipes them
   function load() { const t = localStorage.getItem(KEY); const l = t ? JSON.parse(t) : []; if (!Array.isArray(l)) throw Error('unreadable'); return l; }
   // LIC is a yearly payment to keep up, so it has its own tab and is not part of the savings total
@@ -129,7 +134,7 @@ const Savings = (() => {
     return out;
   }
   const rupees = n => money(Math.round(n));
-  const shortly = n => '₹' + (n >= 1e7 ? (n / 1e7).toFixed(2) + 'Cr' : n >= 1e5 ? (n / 1e5).toFixed(2) + 'L' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : Math.round(n));
+  const shortly = n => amountsHidden() ? MASK : '₹' + (n >= 1e7 ? (n / 1e7).toFixed(2) + 'Cr' : n >= 1e5 ? (n / 1e5).toFixed(2) + 'L' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : Math.round(n));
   // Today's total as a ring, one slice for each kind of saving
   function split_(l) {
     const parts = Object.entries(TYPES).map(([k, name]) => [k, name, sum(l.filter(h => h.type === k), worth)]).filter(p => p[2] > 0);
@@ -181,7 +186,7 @@ const Savings = (() => {
   function reminder(h) {
     const stamp = d => d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
     const at = due(h), next = new Date(at); next.setDate(next.getDate() + 1);
-    return 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: 'Pay LIC premium ' + money(h.premium), dates: stamp(at) + '/' + stamp(next), recur: 'RRULE:FREQ=YEARLY;COUNT=' + (h.years - (h.paid || 0)) });
+    return 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: 'Pay LIC premium ' + plain(h.premium), dates: stamp(at) + '/' + stamp(next), recur: 'RRULE:FREQ=YEARLY;COUNT=' + (h.years - (h.paid || 0)) });
   }
   function policy(h) {
     const left = Math.max(0, h.years - (h.paid || 0)), at = left && h.start && due(h);
@@ -364,7 +369,7 @@ const Savings = (() => {
   };
   $('sdel').onclick = () => { try { const undo = put(editing.id, null); $('sdlg').close(); render(); renderLic(); toast('Deleted', undo); } catch { fail("Couldn't delete."); } };
 
-  return { summary, show(isDemo) {
+  return { summary, redraw() { render(); renderLic(); }, show(isDemo) {
     // A reload stays where you were; opening the app afresh starts at Home
     demo = isDemo; let last; try { last = sessionStorage.getItem(SECTION); } catch {}
     section(['money', 'savings', 'lic'].includes(last) ? last : 'home'); sync(); offer();

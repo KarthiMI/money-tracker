@@ -14,6 +14,14 @@ const ICON = {
   health: 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z', leisure: 'M4 6h16v12H4zM10 9.5v5l4-2.5z', cash: 'M3 6h18v12H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5', other: 'M5 6c0-4 14-4 14 0s-14 4-14 0M5 6v12c0 4 14 4 14 0V6M5 12c0 4 14 4 14 0',
   salary: 'M3 8h18v12H3zM9 8V4h6v4M3 13h18', received: 'M12 3v13M6 11l6 6 6-6M4 21h16', refund: 'M4 9h11a5 5 0 0 1 0 10H8M8 5L4 9l4 4', interest: 'M5 19L19 5M7 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M17 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4', '': 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9.5 9.5a2.5 2.5 0 1 1 3.500 2.300c-.7.4-1 .8-1 1.700M12 17h.01'
 };
+// Each category has its own colour; a payee without one gets a colour from the name, with its first letter
+const COLOR = { milk: '#2f7d32', food: '#d9480f', house: '#6741d9', transport: '#1971c2', shopping: '#c2255c', bills: '#9a6700', health: '#c92a2a', leisure: '#9c36b5', cash: '#4c6b22', other: '#5f6b76', salary: '#087f5b', received: '#1864ab', refund: '#0b7285', interest: '#7048e8' };
+function badge(dir, cat, payee) {
+  if (CATS[dir][cat]) return `<span class="badge" style="background:${COLOR[cat]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[cat]}"/></svg></span>`;
+  const name = norm(payee), all = Object.values(COLOR);
+  const colour = name ? all[[...name].reduce((n, c) => (n * 31 + c.codePointAt(0)) >>> 0, 0) % all.length] : '#5f6b76';
+  return `<span class="badge" style="background:${colour}" aria-hidden="true">${name ? esc([...name][0].toUpperCase()) : '?'}</span>`;
+}
 const PERSON = 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21c0-4 4-6 8-6s8 2 8 6';
 const S = { tab: 'out', month: '', q: '', cur: '', open: {}, mail: [], saved: {}, raw: {}, phase: 'login', demo: false, sample: false };
 let busy = false, last = 0, editing = null, limit = {};
@@ -23,8 +31,8 @@ const mdate = k => new Date(+k.slice(0, 4), +k.slice(5) - 1, 1);
 const iso = t => mk(t) + '-' + String(new Date(t).getDate()).padStart(2, '0');
 const mname = (k, o) => mdate(k).toLocaleDateString('en-GB', o);
 const norm = s => (s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 60);
-const fmt = (n, cur, whole) => new Intl.NumberFormat(cur === 'INR' ? 'en-IN' : 'en-GB', { style: 'currency', currency: cur, minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 }).format(n);
-const rich = (n, cur) => { const m = fmt(n, cur).match(/^(.*)(\.\d\d)$/); return esc(m[1]) + '<sup>' + m[2] + '</sup>'; };
+const fmt = (n, cur, whole) => amountsHidden() ? MASK : new Intl.NumberFormat(cur === 'INR' ? 'en-IN' : 'en-GB', { style: 'currency', currency: cur, minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 }).format(n);
+const rich = (n, cur) => { const s = fmt(n, cur), m = s.match(/^(.*)(\.\d\d)$/); return m ? esc(m[1]) + '<sup>' + m[2] + '</sup>' : esc(s); };
 const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 
 // Made-up entries, shown only until the real inbox is reachable
@@ -72,7 +80,7 @@ function render() {
   for (let d = mdate(now), i = 0; i < 60; i++, d = new Date(d.getFullYear(), d.getMonth() - 1, 1)) { const k = mk(d); if (i > 5 && k < first) break; months.unshift(k); }
   if (!months.includes(S.month)) S.month = now;
   $('panels').dataset.tab = S.tab;
-  const scroll = document.querySelector('.bars')?.scrollLeft;
+  const bars = document.querySelector('.bars'), scroll = bars?.offsetParent ? bars.scrollLeft : undefined;
   const act = document.activeElement?.dataset?.k;
   $('panels').innerHTML = ['out', 'in'].map(dir => panel(dir, list.filter(t => t.dir === dir), months)).join('');
   document.querySelectorAll('.bars').forEach(b => b.scrollLeft = scroll ?? 1e5);
@@ -97,13 +105,16 @@ function home() {
     + `<button class="tile" data-go="lic"><small>Next LIC premium</small><span class="num">${n ? rs(n.premium) : s.policies ? 'All paid' : 'Add your policy'}</span>${n ? `<small>Due ${n.at.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, ${when}</small>` : ''}</button>`;
 }
 document.addEventListener('savings', home);
+// The month strip can only be scrolled to this month once Money is on screen
+document.querySelector('.sec').addEventListener('click', e => { if (e.target.closest('[data-sec=money]')) document.querySelectorAll('.bars').forEach(b => b.scrollLeft = 1e5); });
 $('home').onclick = e => {
   const d = e.target.closest('button')?.dataset; if (!d) return;
   if (d.dir) { S.tab = d.dir; S.month = mk(Date.now()); render(); }
   document.querySelector(`.sec [data-sec=${d.go}]`).click();
 };
 
-const tx = (t, full) => `<div><button class="tx" data-k="t${esc(t.id)}" data-id="${esc(t.id)}"><span><b>${esc(t.payee || 'Unknown name')}</b><small>${new Date(t.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(full ? { year: 'numeric' } : {}) })}${t.manual ? ', added by you' : ''}</small></span><span>${rich(t.amount, t.cur)}</span></button>${t.manual || S.sample ? '' : message(t)}</div>`;
+const tx = (t, full) => `<div><button class="tx" data-k="t${esc(t.id)}" data-id="${esc(t.id)}">${badge(t.dir, t.cat, t.payee)}<span><b>${esc(t.payee || 'Unknown name')}</b><small>${new Date(t.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(full ? { year: 'numeric' } : {}) })}${t.manual ? ', added by you' : ''}</small></span><span>${rich(t.amount, t.cur)}</span></button>${t.manual || S.sample ? '' : message(t)}</div>`;
+const masked = s => amountsHidden() ? s.replace(/(Rs\.?|INR|₹)\s*\d[\d,]*(\.\d+)?/gi, '$1 ••••') : s;
 // The original email is fetched from Gmail only when asked for
 function message(t) {
   const r = S.raw[t.id], id = esc(t.id);
@@ -111,7 +122,7 @@ function message(t) {
   if (!r?.open) return b;
   if (!r.mail) return b + `<div class="raw" role="status">${esc(r.error || 'Loading the email…')}</div>`;
   const rows = [['Subject', r.mail.subject || 'No subject'], ['Received', new Date(r.mail.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })], ['Type', t.dir === 'out' ? 'Debited' : 'Credited'], ['Amount', fmt(t.amount, t.cur)], [t.dir === 'out' ? 'Paid to' : 'From', t.payee || 'Not in the email'], ['Category', CATS[t.dir][t.cat] || 'No category'], ['Reference', t.ref || 'Not in the email']];
-  return b + `<div class="raw"><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><pre tabindex="0">${esc(r.mail.body.replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim())}</pre></div>`;
+  return b + `<div class="raw"><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><pre tabindex="0">${esc(masked(r.mail.body).replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim())}</pre></div>`;
 }
 async function showRaw(id) {
   const r = S.raw[id] ??= {};
@@ -138,7 +149,7 @@ function panel(dir, list, months) {
     if (by['']) body += `<div class="rev">${plural(by[''].length, 'transaction')} without a category yet<br><button data-open="${dir}:" data-k="r${dir}">Review transactions</button></div>`;
     body += Object.entries(by).sort((a, b) => sum(b[1]) - sum(a[1])).map(([c, l]) => {
       const p = sum(l) / total * 100, key = dir + ':' + c, o = S.open[key], who = c[0] === '=';
-      return `<button class="cat" style="--w:${p.toFixed(1)}%" data-cat="${key}" data-k="c${key}" aria-expanded="${!!o}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${who ? PERSON : ICON[c]}"/></svg><span><b>${esc(who ? l[0].payee : CATS[dir][c] || 'No category')}</b><small>${who ? (dir === 'out' ? 'Paid to, ' : 'Received from, ') : ''}${plural(l.length, 'transaction')}</small></span><span><b>${rich(sum(l), S.cur)}</b><small>${p.toFixed(1)}%</small></span></button>` + (o ? chunk(l, key) : '');
+      return `<button class="cat" style="--w:${p.toFixed(1)}%" data-cat="${key}" data-k="c${key}" aria-expanded="${!!o}">${badge(dir, who ? '' : c, who ? l[0].payee : '')}<span><b>${esc(who ? l[0].payee : CATS[dir][c] || 'No category')}</b><small>${who ? (dir === 'out' ? 'Paid to, ' : 'Received from, ') : ''}${plural(l.length, 'transaction')}</small></span><span><b>${rich(sum(l), S.cur)}</b><small>${p.toFixed(1)}%</small></span></button>` + (o ? chunk(l, key) : '');
     }).join('');
   }
   return `<section class="p ${dir}"><div class="top"><h2>${name}</h2><div class="big">${rich(total, S.cur)}</div><p>${mname(S.month, { month: 'long', year: 'numeric' })}</p></div><div class="bars">${months.map(k => `<button data-month="${k}" data-k="m${dir}${k}" aria-pressed="${k === S.month}" aria-label="${mname(k, { month: 'long', year: 'numeric' })}, ${esc(fmt(totals[k] || 0, S.cur))}"><i><b style="height:${(totals[k] ? Math.max(2, totals[k] / max * 100) : 0).toFixed(1)}%"></b></i><span>${mname(k, { month: 'short' })}</span></button>`).join('')}</div>${body}</section>`;
@@ -238,7 +249,8 @@ function login(msg, other) {
 }
 function enter(demo) {
   S.demo = demo; S.phase = demo ? 'demo' : 'reading'; S.cur = ''; S.month = '';
-  document.body.dataset.view = 'app'; $('out').textContent = demo ? 'Sign in' : 'Sign out'; status('');
+  document.body.dataset.view = 'app'; $('out').innerHTML = demo ? 'Sign in' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg>';
+  $('out').classList.toggle('ico', !demo); $('out').setAttribute('aria-label', demo ? 'Sign in' : 'Sign out'); status('');
   if (!demo) { S.saved = load(EDITS, {}); take(load(CACHE, {})); }
   Savings.show(demo); render(); if (!demo) sync();
 }
@@ -320,6 +332,17 @@ $('q').oninput = e => { S.q = e.target.value.trim(); render(); };
 $('cur').onchange = e => { S.cur = e.target.value; render(); };
 $('add').onclick = () => S.demo ? toast('Sign in to add your own entries') : edit(null);
 $('refresh').onclick = () => sync(true);
+// Hide amounts, remembered on this device
+const HIDE = 'mt-hide';
+function hide(on) {
+  document.body.classList.toggle('hide', on);
+  $('eye').setAttribute('aria-pressed', on); $('eye').setAttribute('aria-label', on ? 'Show amounts' : 'Hide amounts');
+}
+try { hide(localStorage.getItem(HIDE) === '1'); } catch {}
+$('eye').onclick = () => {
+  hide(!amountsHidden()); try { localStorage.setItem(HIDE, amountsHidden() ? '1' : ''); } catch {}
+  Savings.redraw(); render();
+};
 setInterval(() => { if (!document.hidden && last && Date.now() - last > 3e5 && S.phase !== 'login') sync(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && last && Date.now() - last > 3000 && S.phase !== 'login') sync(); });
 $('who').textContent = TARGET;
