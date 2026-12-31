@@ -1,6 +1,6 @@
 {
 const TARGET = MONEY_CONFIG.gmail.toLowerCase();
-const DAYS = 400, CACHE = 'mt-mail1:' + TARGET, EDITS = 'mt-edits:' + TARGET, MEMBER = 'mt-in:' + TARGET;
+const DAYS = 400, CACHE = 'mt-mail1:' + TARGET, EDITS = 'mt-edits:' + TARGET, MEMBER = 'mt-in:' + TARGET, SYNCED = 'mt-synced:' + TARGET;
 const WORDS = '{debited credited spent withdrawn deposited refund received paid debit "transaction of" "transaction alert"}';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
@@ -149,18 +149,33 @@ function read(m) {
 }
 function take(mails) { const all = Object.values(mails); S.mail = all.filter(m => !m.skip); }
 
-async function sync() {
-  if (busy || S.demo) return; busy = true; $('refresh').disabled = true;
+// Saved numbers show at once. Gmail is then asked only for recent emails; the whole list is compared twice a day
+// and on Refresh, which is when older deleted emails drop out.
+const updated = at => `Updated ${new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} from ${TARGET}.`;
+async function sync(all) {
+  if (busy || S.demo) return;
+  const old = load(CACHE, {}), was = load(SYNCED, {}), saved = Object.keys(old).length > 0;
+  if (!all && saved && Gmail.signedIn() && Date.now() - was.at < 12e4) {
+    last = was.at; S.phase = 'ready'; status(updated(was.at)); render(); return;
+  }
+  const full = all || !saved || !(Date.now() - was.full < 432e5);
+  const days = full ? DAYS : Math.min(DAYS, Math.ceil((Date.now() - was.at) / 864e5) + 3);
+  busy = true; $('refresh').disabled = true;
   try {
-    status('Checking Gmail…');
+    status(saved ? 'Showing saved numbers, checking for new emails…' : 'Checking Gmail…');
     const who = (await Gmail.get('profile')).emailAddress.toLowerCase();
     if (who !== TARGET) { Gmail.signOut(); return login(`You signed in as ${who}. This website is for ${TARGET}.`, true); }
     const ids = []; let token = '';
     do {
-      const p = await Gmail.get('messages?maxResults=500&q=' + encodeURIComponent(`${WORDS} newer_than:${DAYS}d -in:sent -in:drafts`) + (token && '&pageToken=' + encodeURIComponent(token)));
+      const p = await Gmail.get('messages?maxResults=500&q=' + encodeURIComponent(`${WORDS} newer_than:${days}d -in:sent -in:drafts`) + (token && '&pageToken=' + encodeURIComponent(token)));
       ids.push(...(p.messages || []).map(m => m.id)); token = p.nextPageToken;
     } while (token && ids.length < 5000);
-    const old = load(CACHE, {}), mails = {}, todo = [];
+    const mails = {}, todo = [];
+    // A recent check keeps what it did not ask about, and drops recent entries Gmail no longer lists
+    if (!full) {
+      const listed = new Set(ids), since = Date.now() - (days - 1) * 864e5;
+      for (const [id, m] of Object.entries(old)) if (listed.has(id) || !(m.date > since)) mails[id] = m;
+    }
     for (const id of ids) if (old[id]) mails[id] = old[id]; else todo.push(id);
     S.phase = 'reading'; take(mails); render();
     let done = 0, failed = 0, fatal = null; const total = todo.length;
@@ -176,7 +191,8 @@ async function sync() {
     take(mails); store(CACHE, mails);
     if (fatal) throw fatal;
     S.phase = 'ready'; last = Date.now();
-    status(`Updated ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} from ${TARGET}.` + (failed ? ` ${plural(failed, 'email')} could not be read, press Refresh to retry.` : ''));
+    if (!failed) store(SYNCED, { at: last, full: full ? last : was.full });
+    status(updated(last) + (failed ? ` ${plural(failed, 'email')} could not be read, press Refresh to retry.` : ''));
   } catch (e) {
     if (e.code === 'scope' || e.code === 'api') { Gmail.signOut(); return login(WHY[e.code]); }
     S.phase = ['signin', 'offline'].includes(e.code) ? e.code : 'error'; status('');
@@ -219,7 +235,7 @@ async function signIn() {
 }
 $('go').onclick = signIn;
 $('demo').onclick = () => enter(true);
-$('out').onclick = () => { if (!S.demo) { Gmail.signOut(); try { localStorage.removeItem(CACHE); } catch {} } login(); };
+$('out').onclick = () => { if (!S.demo) { Gmail.signOut(); try { localStorage.removeItem(CACHE); localStorage.removeItem(SYNCED); } catch {} } login(); };
 $('note').onclick = e => { if (e.target.closest('[data-signin]')) signIn(); else if (e.target.closest('[data-back]')) login(); };
 
 // ---- Your changes, kept in this browser ----
@@ -284,7 +300,7 @@ document.querySelector('.tabs').onclick = e => { const b = e.target.closest('but
 $('q').oninput = e => { S.q = e.target.value.trim(); render(); };
 $('cur').onchange = e => { S.cur = e.target.value; render(); };
 $('add').onclick = () => S.demo ? toast('Sign in to add your own entries') : edit(null);
-$('refresh').onclick = sync;
+$('refresh').onclick = () => sync(true);
 setInterval(() => { if (!document.hidden && last && Date.now() - last > 3e5 && S.phase !== 'login') sync(); }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && last && Date.now() - last > 3000 && S.phase !== 'login') sync(); });
 $('who').textContent = TARGET;
