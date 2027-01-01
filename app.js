@@ -191,11 +191,12 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; 
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 
 // Raise this when the reader learns something new, so emails it passed over are looked at again, once
-const READER = 3;
+const READER = 4;
 function read(m) {
   const t = MoneyParse.parse(m.subject, m.body, m.at), url = `https://mail.google.com/mail/?authuser=${encodeURIComponent(TARGET)}#all/${encodeURIComponent(m.id)}`;
   if (!t) return { id: m.id, skip: 1, p: READER, subject: m.subject.slice(0, 90), url };
-  return { id: m.id, ...t, cat: MoneyParse.category(t.dir, t.payee, m.subject + ' ' + m.body), url };
+  // Counted on the day the email arrived, not the date written inside it
+  return { id: m.id, p: READER, ...t, date: m.at, cat: MoneyParse.category(t.dir, t.payee, m.subject + ' ' + m.body), url };
 }
 function take(mails) { const all = Object.values(mails); S.mail = all.filter(m => !m.skip); }
 
@@ -205,10 +206,11 @@ const updated = at => `Updated ${new Date(at).toLocaleTimeString([], { hour: 'nu
 async function sync(all) {
   if (busy || S.demo) return;
   const old = load(CACHE, {}), was = load(SYNCED, {}), saved = Object.keys(old).length > 0;
-  if (!all && saved && Gmail.signedIn() && Date.now() - was.at < 12e4) {
+  const stale = Object.values(old).some(m => m.p !== READER); // saved by an older reader: read all again
+  if (!all && !stale && saved && Gmail.signedIn() && Date.now() - was.at < 12e4) {
     last = was.at; S.phase = 'ready'; status(updated(was.at)); render(); return;
   }
-  const full = all || !saved || !(Date.now() - was.full < 432e5);
+  const full = all || stale || !saved || !(Date.now() - was.full < 432e5);
   const days = full ? DAYS : Math.min(DAYS, Math.ceil((Date.now() - was.at) / 864e5) + 3);
   busy = true; $('refresh').disabled = true;
   try {
@@ -226,7 +228,8 @@ async function sync(all) {
       const listed = new Set(ids), since = Date.now() - (days - 1) * 864e5;
       for (const [id, m] of Object.entries(old)) if (listed.has(id) || !(m.date > since)) mails[id] = m;
     }
-    for (const id of ids) if (old[id] && !(old[id].skip && old[id].p !== READER)) mails[id] = old[id]; else todo.push(id);
+    // An out-of-date entry stays on screen until its email has been read again
+    for (const id of ids) { if (old[id]) mails[id] = old[id]; if (old[id]?.p !== READER) todo.push(id); }
     S.phase = 'reading'; take(mails); render();
     let done = 0, failed = 0, fatal = null; const total = todo.length;
     const work = async () => {
