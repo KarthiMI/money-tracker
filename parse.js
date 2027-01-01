@@ -1,6 +1,6 @@
 // Turns one bank or payment email into {dir, amount, cur, payee, ref, date}, or null when it is not a completed transaction.
 var MoneyParse = (() => {
-  const CUR = { 'rs': 'INR', 'rs.': 'INR', 'inr': 'INR', '₹': 'INR', '€': 'EUR', 'eur': 'EUR', '$': 'USD', 'usd': 'USD', '£': 'GBP', 'gbp': 'GBP' };
+  const CUR = { 'rs': 'INR', 'rs.': 'INR', 'inr': 'INR', 'inr.': 'INR', '₹': 'INR', '€': 'EUR', 'eur': 'EUR', '$': 'USD', 'usd': 'USD', '£': 'GBP', 'gbp': 'GBP' };
   const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
   const OUT = /\b(debited|spent|withdrawn|deducted|paid|sent|charged|used (?:for|at)|debit(?! (?:card|cards))|purchase of|payment of|transaction of|transferred)\b/gi;
   const IN = /\b(credited|received|deposited|refunded|refund of|cashback of|credit(?! (?:card|cards|limit|score|line)))\b/gi;
@@ -15,7 +15,7 @@ var MoneyParse = (() => {
     return +s;
   }
   function amounts(t) {
-    const out = [], re = /(₹|€|£|\$|\b(?:rs\.?|inr|eur|usd|gbp))\s*([\d][\d.,]*)|([\d][\d.,]*)[ \t]*(€|\b(?:inr|eur|usd|gbp)\b)(?!\s*\d)/gi;
+    const out = [], re = /(₹|€|£|\$|\b(?:rs\.?|inr\.?|eur|usd|gbp))\s*(\.\d+|\d[\d.,]*)|([\d][\d.,]*)[ \t]*(€|\b(?:inr|eur|usd|gbp)\b)(?!\s*\d)/gi;
     for (let m; (m = re.exec(t));) {
       const value = num(m[2] || m[3]);
       if (!(value > 0)) continue;

@@ -190,9 +190,11 @@ const status = s => $('status').textContent = s;
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } };
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 
+// Raise this when the reader learns something new, so emails it passed over are looked at again, once
+const READER = 2;
 function read(m) {
   const t = MoneyParse.parse(m.subject, m.body, m.at), url = `https://mail.google.com/mail/?authuser=${encodeURIComponent(TARGET)}#all/${encodeURIComponent(m.id)}`;
-  if (!t) return { id: m.id, skip: 1, subject: m.subject.slice(0, 90), url };
+  if (!t) return { id: m.id, skip: 1, p: READER, subject: m.subject.slice(0, 90), url };
   return { id: m.id, ...t, cat: MoneyParse.category(t.dir, t.payee, m.subject + ' ' + m.body), url };
 }
 function take(mails) { const all = Object.values(mails); S.mail = all.filter(m => !m.skip); }
@@ -215,7 +217,7 @@ async function sync(all) {
     if (who !== TARGET) { Gmail.signOut(); return login(`You signed in as ${who}. This website is for ${TARGET}.`, true); }
     const ids = []; let token = '';
     do {
-      const p = await Gmail.get('messages?maxResults=500&q=' + encodeURIComponent(`${WORDS} newer_than:${days}d -in:sent -in:drafts`) + (token && '&pageToken=' + encodeURIComponent(token)));
+      const p = await Gmail.get('messages?maxResults=500&q=' + encodeURIComponent(`${WORDS} newer_than:${days}d {in:inbox -in:sent} -in:drafts`) + (token && '&pageToken=' + encodeURIComponent(token)));
       ids.push(...(p.messages || []).map(m => m.id)); token = p.nextPageToken;
     } while (token && ids.length < 5000);
     const mails = {}, todo = [];
@@ -224,7 +226,7 @@ async function sync(all) {
       const listed = new Set(ids), since = Date.now() - (days - 1) * 864e5;
       for (const [id, m] of Object.entries(old)) if (listed.has(id) || !(m.date > since)) mails[id] = m;
     }
-    for (const id of ids) if (old[id]) mails[id] = old[id]; else todo.push(id);
+    for (const id of ids) if (old[id] && !(old[id].skip && old[id].p !== READER)) mails[id] = old[id]; else todo.push(id);
     S.phase = 'reading'; take(mails); render();
     let done = 0, failed = 0, fatal = null; const total = todo.length;
     const work = async () => {
