@@ -68,7 +68,10 @@ const Gmail = (() => {
   }
   function message(m) {
     const p = m.payload || {}, plain = find(p, 'text/plain');
-    return { id: m.id, at: +m.internalDate, subject: p.headers?.find(h => h.name.toLowerCase() === 'subject')?.value || '', body: plain.trim().length > 40 ? plain : fromHtml(find(p, 'text/html')) || plain || m.snippet || '' };
+    const header = n => p.headers?.find(h => h.name.toLowerCase() === n)?.value || '';
+    const me = MONEY_CONFIG.gmail.toLowerCase().replace(/\./g, ''), to = ['to', 'cc', 'bcc', 'delivered-to'].map(header).join(' ').toLowerCase().replace(/\./g, '');
+    const sentAway = !!m.labelIds?.includes('SENT') && !m.labelIds.includes('INBOX') && !to.includes(me);
+    return { sentAway, id: m.id, at: +m.internalDate, subject: p.headers?.find(h => h.name.toLowerCase() === 'subject')?.value || '', body: plain.trim().length > 40 ? plain : fromHtml(find(p, 'text/html')) || plain || m.snippet || '' };
   }
   return { signedIn, signIn, signOut, get, message, canDrive, readFiles, writeFile };
 })();

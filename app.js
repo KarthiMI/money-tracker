@@ -191,7 +191,7 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; 
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 
 // Raise this when the reader learns something new, so emails it passed over are looked at again, once
-const READER = 2;
+const READER = 3;
 function read(m) {
   const t = MoneyParse.parse(m.subject, m.body, m.at), url = `https://mail.google.com/mail/?authuser=${encodeURIComponent(TARGET)}#all/${encodeURIComponent(m.id)}`;
   if (!t) return { id: m.id, skip: 1, p: READER, subject: m.subject.slice(0, 90), url };
@@ -217,7 +217,7 @@ async function sync(all) {
     if (who !== TARGET) { Gmail.signOut(); return login(`You signed in as ${who}. This website is for ${TARGET}.`, true); }
     const ids = []; let token = '';
     do {
-      const p = await Gmail.get('messages?maxResults=500&q=' + encodeURIComponent(`${WORDS} newer_than:${days}d {in:inbox -in:sent} -in:drafts`) + (token && '&pageToken=' + encodeURIComponent(token)));
+      const p = await Gmail.get('messages?maxResults=500&q=' + encodeURIComponent(`${WORDS} newer_than:${days}d -in:drafts`) + (token && '&pageToken=' + encodeURIComponent(token)));
       ids.push(...(p.messages || []).map(m => m.id)); token = p.nextPageToken;
     } while (token && ids.length < 5000);
     const mails = {}, todo = [];
@@ -231,7 +231,11 @@ async function sync(all) {
     let done = 0, failed = 0, fatal = null; const total = todo.length;
     const work = async () => {
       for (let id; !fatal && (id = todo.shift());) {
-        try { mails[id] = read(Gmail.message(await Gmail.get('messages/' + encodeURIComponent(id) + '?format=full'))); }
+        try {
+          const m = Gmail.message(await Gmail.get('messages/' + encodeURIComponent(id) + '?format=full'));
+          // Mail sent from this address to someone else is not an alert; mail sent to itself is
+          mails[id] = m.sentAway ? { id, skip: 1, p: READER } : read(m);
+        }
         catch (e) { if (e.code === 'gone') {} else if (['signin', 'offline', 'scope', 'api'].includes(e.code)) fatal = e; else failed++; }
         status(`Reading emails: ${++done} of ${total}`);
         if (done % 25 === 0) { take(mails); store(CACHE, mails); render(); }
@@ -352,7 +356,8 @@ document.querySelector('.tabs').onclick = e => { const b = e.target.closest('but
 $('q').oninput = e => { S.q = e.target.value.trim(); render(); };
 $('cur').onchange = e => { S.cur = e.target.value; render(); };
 $('add').onclick = () => S.demo ? toast('Sign in to add your own entries') : edit(null);
-$('refresh').onclick = () => sync(true);
+// Google ends a sign-in after about an hour; Refresh then signs in again instead of doing nothing
+$('refresh').onclick = () => { if (S.demo || Gmail.signedIn()) return sync(true); store(SYNCED, {}); /* so signing in checks everything */ signIn(); };
 // Hide amounts, remembered on this device
 const HIDE = 'mt-hide';
 function hide(on) {
