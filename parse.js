@@ -23,6 +23,11 @@ var MoneyParse = (() => {
       if (/(?:bal(?:ance)?|avl\.?|available|limit|lmt|outstanding|total due|up ?to|above|below|minimum|save|win|flat)[^.;\d]{0,26}$/i.test(before)) continue;
       out.push({ value, cur: CUR[(m[1] || m[4]).toLowerCase()], at: m.index, end: m.index + m[0].length });
     }
+    // SBI writes "debited by 50.0" with no currency at all
+    for (const m of t.matchAll(/\b(?:debited|credited) (?:by|for|with) (\d[\d,]*(?:\.\d{1,2})?)(?![\w/:]|[-.,]\d| ?(?:[€$£]|eur\b|usd\b|gbp\b|inr\b))/gi)) {
+      const value = num(m[1]), at = m.index + m[0].length - m[1].length;
+      if (value > 0) out.push({ value, cur: 'INR', at, end: m.index + m[0].length });
+    }
     return out;
   }
   function day(t, sent) {
@@ -46,7 +51,7 @@ var MoneyParse = (() => {
   }
   const bad = s => !s || s.length < 2 || !/[a-z]/i.test(s) || /^(?:your?\b|a\/?c\b|acct\b|account\b|bank\b|the\b|an?\b|us\b|upi\b|vpa\b|card\b|x+\d|rs\b|inr\b|date\b|\d|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\b)/i.test(s);
   function payee(t, dir) {
-    const stop = "(?=\\s+(?:on|at|via|using|with|ref|upi|dated|for|has|is|was|from|to|towards|avl|available|if|not|info|credited|your)\\b|[.;,(\\n]|$)";
+    const stop = "(?=\\s+(?:on|at|via|using|with|ref|upi|refno|dated|for|of(?=\\s+(?:rs|inr))|has|is|was|from|to|towards|avl|available|if|not|info|credited|your)\\b|[.;,(\\n]|$)";
     const word = "([A-Za-z0-9][\\w&'’*@./ -]{1,46}?)";
     const tries = [
       /\bupi\/(?:p2[am]\/)?\d{6,}\/([^/\n]{2,40})/i,

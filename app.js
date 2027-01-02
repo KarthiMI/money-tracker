@@ -191,7 +191,7 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; 
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 
 // Raise this when the reader learns something new, so emails it passed over are looked at again, once
-const READER = 4;
+const READER = 5;
 function read(m) {
   const t = MoneyParse.parse(m.subject, m.body, m.at), url = `https://mail.google.com/mail/?authuser=${encodeURIComponent(TARGET)}#all/${encodeURIComponent(m.id)}`;
   if (!t) return { id: m.id, skip: 1, p: READER, subject: m.subject.slice(0, 90), url };
